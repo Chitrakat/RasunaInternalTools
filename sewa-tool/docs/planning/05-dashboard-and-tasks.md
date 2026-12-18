@@ -1,6 +1,6 @@
 # 5. Dashboard and Daily Tasks
 
-Status: 🔴 Workflow and dashboard priorities need staff confirmation (updated 2026-10-19)
+Status: 🟡 Personalized daily dashboard direction decided; task lifecycle and permissions need confirmation (updated 2026-12-18)
 
 Depends on: [01-caregiver-matching-system.md](01-caregiver-matching-system.md) (database, statuses, assignments).
 
@@ -18,6 +18,8 @@ The received workbook contains a `DASHBOARD` with pipeline/readiness/follow-up c
 - Recent activity feed (matches made, status changes).
 - Coverage view: caregiver counts per area/zip vs client demand.
 
+The dashboard should be personalized to the logged-in employee. Do not reproduce the workbook's broken aggregate dashboard or its current formulas.
+
 ## Proposed Tasks Model
 
 Proposed `activity`: id, occurred_at, event type, content, actor/owner, optional related client/caregiver, source row. Preserve each source row and its accumulated notes; split old notes into multiple events only when dates and boundaries are unambiguous, otherwise retain the raw note for staff review.
@@ -31,12 +33,12 @@ Proposed `tasks`: id, title, due_at, assigned_to, optional related client/caregi
 - 🔴 Are events/tasks shared, individually owned, recurring, or tied to a person?
 - 🔴 Is there an "updates" log (notes on a client over time) that should become a per-record activity timeline?
 - 🔴 Do they want email reminders/notifications, or is in-app enough?
-- 🔴 Which of the dashboard ideas above matter most? What decisions do staff make each morning?
-- 🔴 Do staff need to see only their own tasks, or everyone's (affects roles in doc 2)?
+- 🟡 The dashboard must show each employee what requires attention at a glance. Staff still need to rank the proposed widgets.
+- 🟡 Staff should primarily see their own tasks; confirm whether managers can switch to a team-wide view.
 
 ## Next Steps
 
 1. Walk through the `DAILY FOLLOW-UP` columns and examples with staff; define task status, visibility, ownership, completion, and treatment of legacy notes.
-2. Confirm the dashboard counts, especially the two broken `#REF!` formulas, and rank widgets by decisions staff make daily.
+2. Rank the personalized widgets by decisions staff make daily. Replace, rather than repair, the two broken `#REF!` formulas.
 3. Map follow-ups to the task/activity model and migrate only values that staff confirm are actionable or meaningful history.
 4. Build tasks and agreed dashboard widgets after auth and the core client/caregiver schema are in place.

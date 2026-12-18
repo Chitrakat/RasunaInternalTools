@@ -82,8 +82,8 @@ These are workbook snapshot counts, not import totals. Re-run a privacy-safe pre
 
 A standalone, fictional-data [spreadsheet prototype](../../template/RASUNA%20Assignment%20History%20Prototype.xlsx) has been created to demonstrate the proposed `ASSIGNMENT HISTORY` log and ID conventions without editing the supplied workbook snapshot. It is a design example, not the live workbook or an approved production schema.
 
-- Client ID proposal: create an immutable ID such as `CL-000001` when the client first enters the workflow; retain it across tabs and keep `SN` separately as a legacy value until reviewed.
-- HCA ID: applicants remain without Employee IDs; before assignments are recorded, the ready-stage Employee ID must be established as a stable identifier. Confirm whether it is the same as the active employee's folder number; otherwise keep a separate stable HCA ID and folder number.
+- Client ID design: create an immutable internal database ID when the client first enters the pipeline. Preserve `SN` as a legacy value and store the staff-maintained, sequential CCU Client ID separately once it is issued after approval. Require the business Client ID to be unique when present.
+- HCA ID: applicants begin with an internal database ID and no Employee ID. On promotion to ready-to-work, staff enter the Employee ID assigned during office paperwork. The same Employee ID/folder number follows the HCA into active employment and is unique when present.
 - Assignment log: one row per HCA-client match; end/cancel the prior row and create a new row on reassignment. Do not overwrite old assignments. Proposed fields and statuses are shown in the prototype and need staff approval.
 
 ## Open Questions for Client
@@ -92,13 +92,13 @@ A standalone, fictional-data [spreadsheet prototype](../../template/RASUNA%20Ass
 - ✅ Main HCA lifecycle confirmed: `HCA APPLICANTS` → `READY TO WORK HCA` (ready/waiting) → `ACTIVE EMPLOYEES` (matched with a client). 🔴 The workbook's row statuses are not fully consistent with the stage description; agree how to interpret blanks, onboarding, paperwork, hold, and vacation.
 - ✅ `CLIENT PIPELINE` is for clients waiting for CCU. 🔴 Confirm later client stages and what `Archive` means; its IDs overlap with the pipeline and many archived rows have no ID.
 - 🔴 Confirm availability format (days/shifts versus free-form values) and how to normalize existing values.
-- 🔴 Confirm whether the ready-stage Employee ID is the same ID as the active employee's document-folder number. The current overlap is insufficient for reliable cross-tab merging; applicants have no ID, so define how their record receives/links to an ID at promotion.
-- 🔴 Approve a client-ID convention. Assign a unique immutable ID to clients; do not assume the current `SN` field is unique or stable.
-- 🔴 There is no dedicated assignment history today; old working notes are the only known source. Agree on manual review/reconstruction rules; start structured history for new assignments.
+- ✅ Ready-stage Employee IDs and active document-folder numbers are the same identifier. Staff enter them at promotion; the app must not silently compute or replace them.
+- ✅ Assign every client an immutable internal ID at pipeline entry. Keep the temporary `SN` for reference, then store the unique sequential Client ID issued after CCU approval as a separate business identifier.
+- 🟡 Assignment history is in Verveware, not the workbook. Confirm export options and whether historical records will be imported; start structured history for new assignments.
 - ✅ `DAILY FOLLOW-UP` rows are notes/events whose action/result text accumulates. 🔴 Confirm how actionable due follow-ups should become separate tasks.
-- 🔴 The workbook dashboard has broken `#REF!` formulas for approved/active client counts and clients missing case-manager details. Confirm the intended definitions; calculate these from database fields in the app rather than copying broken formulas.
+- ✅ Do not preserve the broken workbook dashboard metrics. Build a personalized daily view from validated database fields.
 - 🔴 Confirm whether staff approve an imported-data cleanup report before the import is committed.
-- ✅ Keep the spreadsheet as the caregiver-intake destination for now and automate the current website-to-spreadsheet workflow. 🔴 Revisit direct app intake only after cutover and client approval (doc 3).
+- 🟡 The delegated spreadsheet intake is temporary only. Confirm its status, then direct WordPress submissions into validated app intake before/at cutover; do not maintain parallel writable systems.
 
 ### Resolved
 - Experience: yes/no filter only, no ranking.
@@ -111,12 +111,12 @@ A standalone, fictional-data [spreadsheet prototype](../../template/RASUNA%20Ass
 For now, preserve the spreadsheet workflow and automate the current website submission into `HCA APPLICANTS`. Confirm the live form host and spreadsheet platform/location before implementing the connector. Direct app intake is a later option after cutover, not the interim target (doc 3).
 
 ## Ordered Execution Plan
-1. Confirm the remaining details: HCA/folder ID relationship, client-ID convention, later client stages/archive behavior, availability format, task rules, dashboard definitions, auth permissions, WordPress plugin, and which Drive/PC/server spreadsheet copy is authoritative.
-2. Support the delegated near-term automation: identify the authoritative Google Drive spreadsheet and sync/ownership model, then provide the agreed `HCA APPLICANTS` field map to the external WordPress team. Discuss the integration contract later.
+1. Confirm the remaining details: later client stages/archive behavior, availability format, task rules, Verveware history scope, dashboard priorities, auth permissions, WordPress plugin, and the spreadsheet migration/cutover procedure.
+2. Resolve the delegated WordPress-to-spreadsheet automation: confirm its status and redirect or retire it so the app can become the operational source of truth without a long-term two-way workflow.
 3. Create a field map for all seven tabs; profile missing values, inconsistent statuses, IDs, and free-text fields without copying personal data into docs or source control.
 4. Agree on canonical entities and a cleanup report. Implement a non-destructive, repeatable import with dry-run validation; do not infer identities or assignments from unstructured notes.
 5. Build the protected operations core: sign-in, client/caregiver records, lifecycle transitions, ownership, structured assignment history, and append-only activity history.
 6. Add follow-up tasks and the agreed dashboard; then implement matching with confirmed availability and distance rules, language preference, and experience filter.
 7. Validate workflows and imported data with staff. Decide with the client when/if the app becomes authoritative; provide Excel/CSV export and archive the workbook only after explicit cutover approval.
 
-**Execution status:** Initial workbook mapping and privacy-preserving profile are complete. Staff clarified the HCA lifecycle, CCU-waiting pipeline, event-log use, and assignment-history need. A showable, fictional-data assignment/ID prototype is the first deliverable; do not modify the shared workbook until its authoritative copy and synchronization behavior are understood.
+**Execution status:** Initial workbook mapping and privacy-preserving profile are complete. Staff clarified the HCA lifecycle, CCU-waiting pipeline, event-log use, ID relationship, personalized dashboard, and app-as-source-of-truth decision. A showable, fictional-data assignment/ID prototype is the first deliverable. Select and validate a migration snapshot before implementation; do not establish parallel writable systems.

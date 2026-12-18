@@ -16,25 +16,25 @@ This folder tracks feature requests, open problems, and design decisions raised 
 - 🟢 In progress / partially built
 - ✅ Done
 
-## Current Snapshot (2026-10-26)
+## Current Snapshot (2026-12-18)
 
 | Item | Status |
 |---|---|
-| Caregiver matching search tool | 🟡 Direction decided (Supabase proposed); lifecycle clarified; unique IDs and availability details pending |
-| Auth for matching app | 🟡 Individual accounts and admin/manager + regular-staff roles confirmed; permission details, SSO, and account administration pending |
+| Caregiver matching search tool | 🟡 Supabase/Postgres direction proposed; lifecycle clarified; stable internal IDs and availability details pending |
+| Auth for matching app | 🟡 Requirements and role permissions confirmed; client-owned Supabase, dual sign-in, and authorization implementation pending |
 | Dashboard + daily tasks | 🟡 Daily-follow-up rows are event notes; task rules and dashboard priorities need confirmation |
-| Caregiver form intake and field changes | 🟡 WordPress automation delegated; spreadsheet is interim target; Drive/PC/server sync path needs discovery |
-| Spreadsheet-to-app migration | 🟡 Workbook profiled; [fictional assignment/ID prototype](../../template/RASUNA%20Assignment%20History%20Prototype.xlsx) created; historical notes require review |
+| Caregiver form intake and field changes | 🟡 WordPress automation delegated, but should target the future authoritative app rather than create a long-term spreadsheet source |
+| Spreadsheet-to-app migration | 🟡 Workbook profiled; app approved as the post-cutover source of truth; migration snapshot, cleanup, and Verveware history remain unresolved |
 
 ## Execution Order
 
 1. **Review the assignment/ID prototype** — also viewable in the app at `/assignment-history` (sidebar: Operations → Assignment History (Prototype); in-memory demo data only) — agree the assignment fields and proposed client/HCA ID rules before adapting them to the shared workbook.
-2. **Stabilize spreadsheet identity/data** — identify the authoritative Google Drive/PC/server copy and sync mechanism; agree how client IDs, ready-stage Employee IDs, and active folder numbers are carried across tabs.
-3. **Complete the delegated intake automation** — the external team owns WordPress-to-spreadsheet implementation; discuss the field-mapping/integration contract later and verify it against the agreed spreadsheet target.
+2. **Stabilize spreadsheet identity/data** — select the migration snapshot and sync/cutover approach; agree how internal IDs and staff-maintained Client/Employee IDs are carried across tabs.
+3. **Resolve the delegated intake automation** — confirm its implementation status and redirect or retire it so it does not become a permanent second source of truth.
 4. **Specify and validate the import** — map all tabs, resolve identity/deduplication rules, produce a cleanup report, and build a safe repeatable import.
 5. **Build the protected operations core** — auth, client/caregiver records, status transitions, structured assignment history, and activity history.
 6. **Build follow-ups and the agreed dashboard.**
 7. **Build matching** — after availability, distance, language, and assignment rules are agreed and data is normalized.
-8. **Validate with staff and agree on cutover** — make the app authoritative only with client approval; retain tested Excel/CSV export.
+8. **Validate with staff and agree on cutover** — the client has approved making the app authoritative after validation; retain tested Excel/CSV export and freeze/retire writable spreadsheet copies at cutover.
 
-The workbook snapshot has been inspected and staff have clarified key workflows. A fictional-data assignment/ID prototype is available for review. Do not change the shared spreadsheet until its authoritative copy and synchronization behavior are understood.
+The workbook snapshot has been inspected and staff have clarified the core workflows. SQL/Postgres should be the operational data store; Excel should be used for migration and export/reference only. A fictional-data assignment/ID prototype is available for review. Do not establish a second writable source of truth during migration.

@@ -1,6 +1,6 @@
-# 4. Google Sheets / Excel Feedback (Upcoming Meeting)
+# 4. Google Sheets / Excel Feedback
 
-Status: 🟡 Workbook reviewed; spreadsheet copies/sync and remaining workflows need confirmation (updated 2026-10-26)
+Status: 🟡 Major workflow decisions captured; client lifecycle, app migration, and permissions still need confirmation (updated 2026-12-18)
 
 ## Context
 
@@ -10,41 +10,59 @@ The client-provided `template/RASUNA Master Operations.xlsx` is now available an
 - Doc 1 (matching system) needs to map the actual tabs/columns and determine whether rows across workflow tabs represent the same people.
 - Doc 3 (form intake) needs confirmation of the live form fields, submission process, and whether the workbook or app will receive new submissions.
 
-## Questions to Ask in the Meeting
+## Decisions and Remaining Questions
 - ✅ Workbook received: `DASHBOARD`, `DAILY FOLLOW-UP`, `CLIENT PIPELINE`, `ACTIVE EMPLOYEES`, `READY TO WORK HCA`, `HCA APPLICANTS`, `Archive`.
 - ✅ HCA lifecycle: `HCA APPLICANTS` → `READY TO WORK HCA` (ready/waiting) → `ACTIVE EMPLOYEES` (matched with a client).
 - ✅ `CLIENT PIPELINE` currently contains clients waiting for CCU.
 - ✅ `DAILY FOLLOW-UP` rows are notes/events; action and result notes accumulate in each row.
-- ✅ There is no structured assignment history today; assignments are only reflected in old working notes. The new tool should record assignment history.
-- 🔴 Who edits these sheets, and how often (daily/weekly)?
-- 🔴 Are there existing formulas, conditional formatting, or manual processes built into the sheet we need to preserve or replace?
-- 🔴 Any data quality issues today (duplicates, inconsistent zip formats, stale/inactive entries not marked as such)?
-- 🔴 Where is caregiver-client assignment history kept? There is no dedicated assignments tab in this workbook.
-- 🔴 What stable identifier links the same HCA across workflow tabs? Do rows move or remain in more than one tab?
+- ✅ There is no assignment-history tab in the workbook. Assignment history is currently kept in Verveware; the new app should record it going forward.
+- ✅ Who edits the spreadsheet, and how often? All office employees edit it. Client notes are updated daily; the rest is updated less frequently.
+- ✅ Are there formulas, formatting, or manual processes to preserve? None are important enough to reproduce. The workbook is used as a simple database. The broken dashboard formulas are not a requirement.
+- 🟡 Any data quality issues today? Staff report no known duplicates or inconsistent ZIP/status data, but the automated workbook profile found cross-tab ID overlap, missing IDs, inconsistent stage/status values, and `#REF!` formulas. Validate these findings with staff before migration rather than assuming the sheet is clean.
+- ✅ Where is assignment history kept? It is in Verveware, not the workbook. Verveware will continue serving its existing purpose; its data does not need to be migrated into this app. New assignment workflow/history in this app should operate separately.
+- ✅ Ready and active HCAs use the same manually assigned Employee ID. It is given during office paperwork and remains their folder number/identifier. Applicants do not have an Employee ID; they receive one during promotion to ready-to-work.
 - 🔴 What happens to clients after they leave the CCU-waiting stage, and what does moving a row to `Archive` mean?
-- 🔴 The `DASHBOARD` has two formulas containing `#REF!`. What are the intended approved/active client and missing-case-manager counts?
-- ✅ Keep using the spreadsheet for now; automate website applications into it as the interim workflow.
-- ✅ WordPress-to-spreadsheet automation is assigned to an external team; defer the integration-contract discussion until later.
-- 🔴 After the app is ready, will the client approve making it authoritative and archiving the workbook, or must the spreadsheet remain the source of truth?
+- ✅ Should the broken dashboard metrics be preserved? No. Staff do not use the current dashboard. Build a personalized daily view showing each employee what requires attention.
+- 🟡 The WordPress-to-spreadsheet automation is currently assigned externally. It remains an interim option only; confirm its implementation status and stop or redirect duplicate integration work now that the app will be authoritative.
+- ✅ After cutover, the app will be the source of truth. Staff will use it for daily follow-ups and for adding clients and caregivers. The spreadsheet will be retained only for import, export/reporting, or reference after migration.
 - ✅ The live form is hosted on WordPress. 🔴 Identify its form plugin and confirm the production form/submission route.
-- ✅ A copy is on Google Drive and copies also exist on computers/servers. 🔴 The automatic upload/sync mechanism and authoritative editing copy are unknown; identify these before changing the shared spreadsheet or wiring automation.
-- 🔴 Client ID needs a unique stable value; determine how it will be generated and carried across client workflow/archive tabs. Preserve `SN` separately until staff confirm its meaning.
-- 🔴 HCA applicants do not need an Employee ID. Ready-to-work HCAs have one; active employees have an ID based on their document-folder number. Confirm whether these identifiers are the same and how to link applicants when promoted.
+- 🟡 A copy is on Google Drive and copies also exist on computers/servers. The synchronization mechanism still matters for selecting the migration snapshot and preventing staff from editing conflicting copies during cutover.
+- ✅ Approved clients receive a manually maintained, sequential business ID after all paperwork is complete and CCU approval. `CLIENT PIPELINE` rows have a temporary `SN` today.
+- 🟡 `SN` cannot be the permanent client key because only approved clients receive the real Client ID, while pipeline notes and follow-ups must be recorded earlier. The database will create an immutable internal ID for every client at entry; after approval, the staff-maintained business Client ID will be stored separately and enforced as unique.
+- ✅ The ready-stage Employee ID and active folder number are the same identifier. The app must preserve it as a staff-entered value, not silently recompute or replace it.
 
 ## Feedback to Prepare (general Sheets/Excel pain points to raise)
-- Spreadsheets don't scale well for search/filter across hundreds of rows — this is exactly why matching is slow today (doc 1).
-- No enforced structure — free text fields drift (e.g. inconsistent region names, zip typos) which breaks any future automated matching.
-- No built-in geocoding/distance calculation — that's a DB + backend job, not a spreadsheet formula (technically possible with add-ons, but fragile).
-- No access control at the row/column level — anyone with the link/sheet access sees everything.
-- No audit trail of who changed what/when (Sheets version history helps a little, but isn't structured).
+- Spreadsheets do not enforce identities or relationships across clients, caregivers, assignments, notes, and tasks.
+- Repeated values and free text can drift even at low volume.
+- Geocoding and distance matching belong in the application/database, not formulas.
+- SQL enables field-level permissions, transactions, uniqueness constraints, and a structured audit trail.
+- Excel remains useful for one-time migration and familiar export/reporting.
+
+## System Recommendation
+
+Use SQL as the operational data layer, preferably managed Postgres through Supabase as already proposed in doc 1. Staff should never work with SQL directly; they should use the web app, while Postgres provides durable records, relationships, permissions, uniqueness, audit history, and transactional updates. Use Excel only to import the initial workbook and export familiar reports or review copies.
+
+## Logical Issues and Risks
+
+1. **"No data quality issues" conflicts with the workbook profile.** The workbook has inconsistent HCA statuses, missing IDs, overlapping pipeline/archive IDs, and broken dashboard formulas. This may mean staff have workable manual conventions, but migration still needs a cleanup and validation report.
+2. **Manual sequential IDs are not collision-proof.** Low volume reduces risk but does not remove it. A database-generated internal ID should identify every record; the staff-managed Employee ID/Client ID can remain as a unique business/reference number.
+3. **Clients need identity before CCU approval.** An approved-client ID assigned later cannot link early pipeline notes, tasks, and follow-ups. Use an internal client key from first entry and add the eventual CCU business ID separately.
+4. **Assignment history is in Verveware, but it is not a migration source.** It is missing from this workbook, but Verveware will continue serving a different purpose. The app should begin its own structured assignment history without replacing or importing Verveware data.
+5. **"The sheet is simple" conflicts with the intended daily multi-user workflow.** It contains relationships, lifecycle transitions, ownership, notes, and assignments even if they are represented informally. The app must make those rules explicit.
+6. **Spreadsheet automation and app authority must not run indefinitely in parallel.** Two writable systems will drift. The app and spreadsheet may overlap only during a controlled migration, with explicit cutover and a tested export path.
 
 ## Outcome / Notes
 - ✅ Decisions captured from the client:
   - HCA path: applicant → ready/waiting → active after client match.
   - `CLIENT PIPELINE` currently tracks clients waiting for CCU.
   - `DAILY FOLLOW-UP` records events/notes, with actions and results accumulating in each row.
-  - Start structured assignment history in the new tool; historical assignments are only in old working notes.
-  - Continue using the spreadsheet for now and automate WordPress form entry into it once the authoritative copy/sync path is known.
+  - Assignment history exists in Verveware, which will continue operating separately. The new tool will begin its own structured history without a Verveware migration.
+  - The app, not the spreadsheet, will be the operational source of truth after cutover.
+  - The new dashboard should be personalized to each employee rather than reproduce the current workbook dashboard.
   - Staff need individual accounts, with admin/manager and regular-staff roles.
 - ✅ Workbook received at `template/RASUNA Master Operations.xlsx` (contains personal data; keep it local and do not attach it to tickets or commit it).
-- 🔴 Follow-ups: identify stable IDs and remaining stage/status meanings, later client stages/archive behavior, spreadsheet authority/sync, and permissions within each role. Later, discuss the integration contract with the external WordPress automation team.
+- 🔴 Remaining decisions:
+  - Client stages after CCU approval and the meaning of `Archive`.
+  - The migration snapshot and cutover procedure for the multiple spreadsheet copies.
+  - Form plugin, production submit route, and whether to redirect the delegated automation toward the app.
+  - Availability format, task rules, role permissions, SSO/account administration, and notification needs.

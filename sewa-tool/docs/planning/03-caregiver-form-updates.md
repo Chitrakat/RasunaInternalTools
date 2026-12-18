@@ -1,6 +1,6 @@
 # 3. Caregiver Application Form Updates
 
-Status: 🟡 WordPress-to-spreadsheet automation delegated; spreadsheet destination/sync details pending (updated 2026-10-26)
+Status: 🟡 WordPress automation delegated; redirect toward the app source of truth after confirming implementation status (updated 2026-12-18)
 
 ## Current State (from `template/oldForm/caregiverForm.txt`)
 
@@ -19,7 +19,7 @@ Proposed approaches (in order of preference):
 2. **Fallback: email automation** — only if the form cannot be changed and the client approves it. Validate the email format and route parsing failures for manual review; do not silently create incomplete applicant records.
 3. **After app cutover: direct intake into the app** — optionally replace spreadsheet writes with a server-side endpoint that creates an applicant record in a review state, avoiding a second source of truth.
 
-The WordPress-to-spreadsheet automation has been assigned to another team. Integration-contract discussion is deferred. The team will need the form plugin and submission details; Rasuna still needs to identify which Google Drive/PC/server workbook is authoritative and how edits/uploads synchronize before a write target can be confirmed.
+The WordPress-to-spreadsheet automation was assigned to another team. Now that the app is expected to become the operational source of truth, confirm the work's status before adding more spreadsheet integration. If it is not already complete and relied on, direct submissions to a validated app intake endpoint instead. Any spreadsheet bridge must be explicitly temporary.
 
 ## 2.2 — Form Field Changes
 
@@ -49,8 +49,8 @@ Why this is better: precise zip + travel radius is exactly the input the matchin
 🔴 Open question: confirm which languages to offer and whether "other" should be supported. Languages are a matching preference in doc 1, not a hard requirement.
 
 ## Suggested Next Steps
-1. **Delegated:** the external team identifies the WordPress form plugin and implements website submission automation.
-2. **Rasuna follow-up:** identify the authoritative spreadsheet and Drive/PC/server upload/sync workflow, then provide the chosen destination and `HCA APPLICANTS` field mapping to that team. Discuss the integration contract later as requested.
+1. **Delegated:** confirm the WordPress form plugin, production route, implementation status, and whether the existing automation can be redirected to the app.
+2. **Rasuna follow-up:** select the migration snapshot and provide a stable applicant field contract. Do not create a permanent spreadsheet-plus-app intake path.
 3. Confirm who reviews new applicants.
 4. Approve required fields and validation rules, especially ZIP, travel range, language, and availability; decide whether drive/vehicle questions are needed.
-5. Review the delegated integration against the agreed spreadsheet destination and field mapping when the team is ready. Keep an explicit manual-review path for malformed submissions; revisit direct app intake after cutover.
+5. Review the delegated integration against the agreed app intake contract when the team is ready. Keep an explicit manual-review path for malformed submissions and avoid two writable sources of truth after cutover.
