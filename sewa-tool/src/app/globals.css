@@ -777,7 +777,7 @@ a {
 
 .ops-filters {
   display: grid;
-  grid-template-columns: minmax(200px, 1.4fr) repeat(5, minmax(135px, 1fr));
+  grid-template-columns: minmax(200px, 1.7fr) repeat(4, minmax(140px, 1fr));
   gap: 0.75rem;
   align-items: end;
   margin-bottom: 1.25rem;
@@ -785,6 +785,19 @@ a {
 
 .record-filters {
   grid-template-columns: minmax(240px, 1.8fr) repeat(3, minmax(150px, 1fr));
+}
+
+.person-history-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: -0.25rem 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #1e3a5f;
+  font-size: 0.82rem;
 }
 
 .ops-filters label,

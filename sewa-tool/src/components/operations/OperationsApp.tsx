@@ -249,6 +249,9 @@ function FollowUpWorkspace({
   }, [filters, followUps]);
 
   const demoCount = followUps.filter((followUp) => followUp.source === "demo" || followUp.edited).length;
+  const selectedPerson = filters.subjectId === "All people"
+    ? null
+    : data.subjects.find((subject) => subject.id === filters.subjectId);
 
   const handleStatusUpdate = (id: string, status: FollowUpStatus) => {
     const current = followUps.find((followUp) => followUp.id === id);
@@ -307,20 +310,17 @@ function FollowUpWorkspace({
           </div>
           <Link href="/operations">Dashboard</Link>
         </div>
+        {selectedPerson ? (
+          <div className="person-history-notice">
+            <span>Showing history for <strong>{selectedPerson.name}</strong> · {selectedPerson.stage}</span>
+            <button type="button" className="text-button" onClick={() => setFilters({ ...filters, subjectId: "All people" })}>Show all people</button>
+          </div>
+        ) : null}
 
         <div className="ops-filters">
           <label>
             Search
             <input className="input" type="search" value={filters.search} placeholder="Name, note, or result" onChange={(event) => setFilters({ ...filters, search: event.target.value })} />
-          </label>
-          <label>
-            Person
-            <select className="select" value={filters.subjectId} onChange={(event) => setFilters({ ...filters, subjectId: event.target.value })}>
-              <option>All people</option>
-              {data.subjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>{subject.name} · {subject.stage}</option>
-              ))}
-            </select>
           </label>
           <label>
             Owner
@@ -424,10 +424,6 @@ function FollowUpForm({
       setError("Add a note so staff can understand this follow-up.");
       return;
     }
-    if ((form.type === "Client" || form.type === "HCA") && !form.subjectId) {
-      setError(`Choose the ${form.type.toLowerCase()} this follow-up belongs to.`);
-      return;
-    }
     if (form.actionRequired === "Yes" && (!form.owner || !form.dueDate)) {
       setError("Actionable follow-ups need both an owner and a due date.");
       return;
@@ -441,14 +437,16 @@ function FollowUpForm({
       id: initialFollowUp?.id || `demo-${crypto.randomUUID()}`,
       ...form,
       subjectId: form.subjectId,
-      subjectType: (form.subjectId ? form.type === "Client" ? "Client" : "HCA" : "General") as FollowUp["subjectType"],
+      subjectType: form.subjectId
+        ? form.type === "Client" ? "Client" : form.type === "HCA" ? "HCA" : ""
+        : "",
       actionRequired: form.actionRequired,
       name: form.name.trim(),
       note: form.note.trim(),
       resultNote: form.resultNote.trim(),
       source: initialFollowUp?.source || "demo",
       sourceRow: initialFollowUp?.sourceRow,
-      edited: true,
+      edited: Boolean(initialFollowUp),
       updatedAt: new Date().toISOString(),
     });
   }
@@ -474,33 +472,38 @@ function FollowUpForm({
               ...current,
               type: event.target.value,
               subjectId: "",
-              subjectType: event.target.value === "General" ? "General" : event.target.value === "Assignment" ? "" : event.target.value as "Client" | "HCA",
-              name: event.target.value === "Client" || event.target.value === "HCA" ? "" : current.name,
+              subjectType: event.target.value === "Client" || event.target.value === "HCA"
+                ? event.target.value as "Client" | "HCA"
+                : "",
             }));
           }}>
             {types.map((type) => <option key={type}>{type}</option>)}
           </select>
         </label>
         <label className="span-two">
-          {form.type === "Client" || form.type === "HCA" ? `Select ${form.type}` : "Client, HCA, or general item"}
-          {form.type === "Client" || form.type === "HCA" ? (
-            <select className="input" value={form.subjectId} required onChange={(event) => {
-              const subject = data.subjects.find((candidate) => candidate.id === event.target.value);
+          Client, HCA, or general item
+          <input
+            className="input"
+            list="followup-subjects"
+            value={form.name}
+            required
+            placeholder="Start typing a name"
+            onChange={(event) => {
+              const name = event.target.value;
+              const match = peopleForType.find((subject) => subject.name.localeCompare(name, undefined, { sensitivity: "base" }) === 0);
               setForm((current) => ({
                 ...current,
-                subjectId: subject?.id || "",
-                subjectType: subject?.type || "",
-                name: subject?.name || "",
+                name,
+                subjectId: match?.id || "",
+                subjectType: match?.type || "",
               }));
-            }}>
-              <option value="">Choose a person</option>
-              {peopleForType.map((subject) => (
-                <option key={subject.id} value={subject.id}>{subject.name} · {subject.stage}</option>
-              ))}
-            </select>
-          ) : (
-            <input className="input" value={form.name} required placeholder="General item or assignment" onChange={(event) => setValue("name", event.target.value)} />
-          )}
+            }}
+          />
+          <datalist id="followup-subjects">
+            {peopleForType.map((subject) => (
+              <option key={subject.id} value={subject.name}>{subject.stage}</option>
+            ))}
+          </datalist>
         </label>
         <label className="span-full">
           Note or update
