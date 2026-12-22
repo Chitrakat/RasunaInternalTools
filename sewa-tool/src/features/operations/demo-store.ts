@@ -58,6 +58,17 @@ export function updateDemoFollowUp(id: string, updates: Partial<FollowUp>) {
   window.dispatchEvent(new Event(changeEvent));
 }
 
+export function upsertDemoFollowUp(followUp: FollowUp) {
+  const items = getSnapshot();
+  const exists = items.some((item) => item.id === followUp.id);
+  const next = exists
+    ? items.map((item) => item.id === followUp.id ? followUp : item)
+    : [...items, followUp];
+  window.localStorage.setItem(storageKey, JSON.stringify(next));
+  cachedRaw = null;
+  window.dispatchEvent(new Event(changeEvent));
+}
+
 export function clearDemoFollowUps() {
   window.localStorage.removeItem(storageKey);
   cachedRaw = null;
@@ -69,7 +80,8 @@ function isFollowUp(value: unknown): value is FollowUp {
   if (!value || typeof value !== "object") return false;
   const item = value as Partial<FollowUp>;
   return typeof item.id === "string"
+    && typeof item.subjectId === "string"
     && typeof item.note === "string"
     && typeof item.owner === "string"
-    && item.source === "demo";
+    && (item.source === "demo" || item.source === "workbook");
 }

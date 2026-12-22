@@ -3,6 +3,8 @@ export type FollowUpStatus = "Open" | "In Progress" | "Done" | "Cancelled";
 
 export type FollowUp = {
   id: string;
+  subjectId: string;
+  subjectType: "Client" | "HCA" | "General" | "";
   date: string;
   type: string;
   name: string;
@@ -15,6 +17,8 @@ export type FollowUp = {
   completedDate: string;
   source: "workbook" | "demo";
   sourceRow?: number;
+  edited?: boolean;
+  updatedAt?: string;
 };
 
 export type WorkbookRow = {
@@ -34,9 +38,18 @@ export type WorkbookView = {
   rows: WorkbookRow[];
 };
 
+export type SubjectOption = {
+  id: string;
+  name: string;
+  type: "Client" | "HCA";
+  stage: string;
+  reference: string;
+};
+
 export type OperationsData = {
   followUps: FollowUp[];
   views: Record<WorkbookViewKey, WorkbookView>;
+  subjects: SubjectOption[];
   owners: string[];
   loadedAt: string;
   sourceFile: string;

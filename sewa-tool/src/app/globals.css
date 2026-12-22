@@ -777,7 +777,7 @@ a {
 
 .ops-filters {
   display: grid;
-  grid-template-columns: minmax(200px, 1.7fr) repeat(4, minmax(140px, 1fr));
+  grid-template-columns: minmax(200px, 1.4fr) repeat(5, minmax(135px, 1fr));
   gap: 0.75rem;
   align-items: end;
   margin-bottom: 1.25rem;
@@ -860,6 +860,17 @@ a {
 
 .row-actions .text-button + .text-button {
   margin-left: 0.65rem;
+}
+
+.person-link {
+  color: #0f5f6d;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.18rem;
+}
+
+.person-link:hover {
+  color: #083344;
 }
 
 .text-button {

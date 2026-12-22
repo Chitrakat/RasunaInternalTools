@@ -16,7 +16,11 @@ The app now includes an Operations area that reads `template/RASUNA Master Opera
 - `/operations/records/active` — active HCA view
 - `/operations/records/archive` — archive view
 
-Workbook records are read-only in the demo. New follow-ups are stored only in that browser so staff can review the flow without changing the source workbook. The normalized `FollowUp` and `WorkbookView` data shapes are intended to be replaced by SQL queries without redesigning the screens.
+Workbook records are read-only in the demo. New follow-ups and edits are stored only in that browser so staff can review the flow without changing the source workbook. The normalized `FollowUp` and `WorkbookView` data shapes are intended to be replaced by SQL queries without redesigning the screens.
+
+The demo workbook now contains stable `Internal Client ID` and `Internal HCA ID` columns. `DAILY FOLLOW-UP` also contains `Follow-Up ID`, subject relationship fields, action/completion fields, and audit columns. Historical rows that cannot be linked confidently remain unlinked for staff review rather than being matched by name alone.
+
+In the web app, Client/HCA follow-ups require selecting a stable person record. A person name links to that person's searchable follow-up history, and existing workbook follow-ups can be edited in place as browser-only overrides for the demo. The same row is replaced in the UI rather than duplicated.
 
 ## Context
 

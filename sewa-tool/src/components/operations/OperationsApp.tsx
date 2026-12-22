@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 
 import { AppShell } from "@/components/layout/AppShell";
-import { clearDemoFollowUps, saveDemoFollowUp, updateDemoFollowUp, useDemoFollowUps } from "@/features/operations/demo-store";
+import { clearDemoFollowUps, upsertDemoFollowUp, useDemoFollowUps } from "@/features/operations/demo-store";
 import {
   filterFollowUps,
   formatDate,
   getFollowUpMetrics,
   isActiveFollowUp,
   localDateString,
+  mergeFollowUps,
 } from "@/features/operations/logic";
 import type {
   FollowUp,
@@ -29,6 +30,7 @@ type FollowUpFilters = {
   type: string;
   mode: string;
   search: string;
+  subjectId: string;
 };
 
 type RecordFilters = {
@@ -61,7 +63,7 @@ export function OperationsApp({
 }: Props) {
   const demoFollowUps = useDemoFollowUps();
   const allFollowUps = useMemo(
-    () => [...data.followUps, ...demoFollowUps],
+    () => mergeFollowUps(data.followUps, demoFollowUps),
     [data.followUps, demoFollowUps],
   );
 
@@ -217,6 +219,7 @@ function FollowUpWorkspace({
   openForm: boolean;
 }) {
   const [showForm, setShowForm] = useState(openForm);
+  const [editingFollowUp, setEditingFollowUp] = useState<FollowUp | null>(null);
   const [notice, setNotice] = useState("");
   const [filters, setFilters] = useState<FollowUpFilters>({
     owner: initialFilters?.owner || allStaff,
@@ -224,6 +227,7 @@ function FollowUpWorkspace({
     type: initialFilters?.type || "All types",
     mode: initialFilters?.mode || "all",
     search: initialFilters?.search || "",
+    subjectId: initialFilters?.subjectId || "All people",
   });
 
   const visibleFollowUps = useMemo(() => {
@@ -232,6 +236,7 @@ function FollowUpWorkspace({
       status: filters.status,
       type: filters.type,
       search: filters.search,
+      subjectId: filters.subjectId,
       activeOnly: filters.mode === "active",
     });
     const today = localDateString();
@@ -243,15 +248,20 @@ function FollowUpWorkspace({
     return result;
   }, [filters, followUps]);
 
-  const demoCount = followUps.filter((followUp) => followUp.source === "demo").length;
+  const demoCount = followUps.filter((followUp) => followUp.source === "demo" || followUp.edited).length;
 
   const handleStatusUpdate = (id: string, status: FollowUpStatus) => {
-    updateDemoFollowUp(id, {
+    const current = followUps.find((followUp) => followUp.id === id);
+    if (!current) return;
+    upsertDemoFollowUp({
+      ...current,
       status,
       actionRequired: status === "Done" || status === "Cancelled" ? "No" : "Yes",
       completedDate: status === "Done" ? localDateString() : "",
+      edited: true,
+      updatedAt: new Date().toISOString(),
     });
-    setNotice(`Follow-up marked ${status.toLowerCase()} for this demo.`);
+    setNotice(`Follow-up marked ${status.toLowerCase()}. This change is stored in this browser only.`);
   };
 
   return (
@@ -261,7 +271,10 @@ function FollowUpWorkspace({
           <h2>Follow-ups</h2>
           <p>Review daily notes, keep actions moving, and record a clear outcome.</p>
         </div>
-        <button type="button" className="button compact" onClick={() => setShowForm((shown) => !shown)}>
+        <button type="button" className="button compact" onClick={() => {
+          setEditingFollowUp(null);
+          setShowForm((shown) => !shown);
+        }}>
           {showForm ? "Close form" : "Add follow-up"}
         </button>
       </header>
@@ -270,11 +283,16 @@ function FollowUpWorkspace({
 
       {showForm ? (
         <FollowUpForm
+          key={editingFollowUp?.id || "new-follow-up"}
           data={data}
+          initialFollowUp={editingFollowUp}
           onSaved={(followUp) => {
-            saveDemoFollowUp(followUp);
+            upsertDemoFollowUp(followUp);
             setShowForm(false);
-            setNotice("Follow-up added to this browser for the demo. The source workbook was not changed.");
+            setEditingFollowUp(null);
+            setNotice(editingFollowUp
+              ? "Follow-up updated in this browser. The source workbook was not changed."
+              : "Follow-up added to this browser. The source workbook was not changed.");
           }}
         />
       ) : null}
@@ -294,6 +312,15 @@ function FollowUpWorkspace({
           <label>
             Search
             <input className="input" type="search" value={filters.search} placeholder="Name, note, or result" onChange={(event) => setFilters({ ...filters, search: event.target.value })} />
+          </label>
+          <label>
+            Person
+            <select className="select" value={filters.subjectId} onChange={(event) => setFilters({ ...filters, subjectId: event.target.value })}>
+              <option>All people</option>
+              {data.subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>{subject.name} · {subject.stage}</option>
+              ))}
+            </select>
           </label>
           <label>
             Owner
@@ -330,12 +357,17 @@ function FollowUpWorkspace({
         <FollowUpTable
           followUps={visibleFollowUps}
           onStatusUpdate={handleStatusUpdate}
+          onEdit={(followUp) => {
+            setEditingFollowUp(followUp);
+            setShowForm(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
         />
       </section>
 
       {demoCount > 0 ? (
         <div className="demo-reset">
-          <span>{demoCount} demo {demoCount === 1 ? "follow-up is" : "follow-ups are"} stored in this browser only.</span>
+          <span>{demoCount} browser-only {demoCount === 1 ? "change is" : "changes are"} stored in this browser.</span>
           <button
             type="button"
             className="text-button"
@@ -344,7 +376,7 @@ function FollowUpWorkspace({
               setNotice("Browser-only demo follow-ups cleared.");
             }}
           >
-            Clear demo entries
+            Clear browser changes
           </button>
         </div>
       ) : null}
@@ -352,28 +384,33 @@ function FollowUpWorkspace({
   );
 }
 
-function FollowUpForm({ data, onSaved }: { data: OperationsData; onSaved: (followUp: FollowUp) => void }) {
+function FollowUpForm({
+  data,
+  initialFollowUp,
+  onSaved,
+}: {
+  data: OperationsData;
+  initialFollowUp: FollowUp | null;
+  onSaved: (followUp: FollowUp) => void;
+}) {
   const [form, setForm] = useState({
-    date: localDateString(),
-    type: "Client",
-    name: "",
-    note: "",
-    actionRequired: "Yes" as "Yes" | "No",
-    owner: data.owners[0] || "",
-    dueDate: "",
-    status: "Open" as FollowUpStatus,
-    resultNote: "",
-    completedDate: "",
+    date: initialFollowUp?.date || localDateString(),
+    type: initialFollowUp?.type || "Client",
+    subjectId: initialFollowUp?.subjectId || "",
+    subjectType: initialFollowUp?.subjectType || "Client" as "Client" | "HCA" | "General" | "",
+    name: initialFollowUp?.name || "",
+    note: initialFollowUp?.note || "",
+    actionRequired: initialFollowUp?.actionRequired || "Yes" as "Yes" | "No",
+    owner: initialFollowUp?.owner || data.owners[0] || "",
+    dueDate: initialFollowUp?.dueDate || "",
+    status: (initialFollowUp?.status || "Open") as FollowUpStatus,
+    resultNote: initialFollowUp?.resultNote || "",
+    completedDate: initialFollowUp?.completedDate || "",
   });
   const [error, setError] = useState("");
-  const names = useMemo(
-    () => [...new Set([
-      ...data.views.clients.rows.map((row) => row.values["Client Name"]),
-      ...data.views.applicants.rows.map((row) => row.values["HCA Name"]),
-      ...data.views.ready.rows.map((row) => row.values["HCA Name"]),
-      ...data.views.active.rows.map((row) => row.values["HCA Name"]),
-    ])].filter(Boolean).sort(),
-    [data],
+  const peopleForType = useMemo(
+    () => data.subjects.filter((subject) => subject.type === form.type),
+    [data.subjects, form.type],
   );
 
   function setValue<Key extends keyof typeof form>(key: Key, value: (typeof form)[Key]) {
@@ -383,8 +420,12 @@ function FollowUpForm({ data, onSaved }: { data: OperationsData; onSaved: (follo
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (!form.name.trim() || !form.note.trim()) {
-      setError("Add a name and note so staff can understand this item.");
+    if (!form.note.trim()) {
+      setError("Add a note so staff can understand this follow-up.");
+      return;
+    }
+    if ((form.type === "Client" || form.type === "HCA") && !form.subjectId) {
+      setError(`Choose the ${form.type.toLowerCase()} this follow-up belongs to.`);
       return;
     }
     if (form.actionRequired === "Yes" && (!form.owner || !form.dueDate)) {
@@ -397,13 +438,18 @@ function FollowUpForm({ data, onSaved }: { data: OperationsData; onSaved: (follo
     }
 
     onSaved({
-      id: `demo-${crypto.randomUUID()}`,
+      id: initialFollowUp?.id || `demo-${crypto.randomUUID()}`,
       ...form,
+      subjectId: form.subjectId,
+      subjectType: (form.subjectId ? form.type === "Client" ? "Client" : "HCA" : "General") as FollowUp["subjectType"],
       actionRequired: form.actionRequired,
       name: form.name.trim(),
       note: form.note.trim(),
       resultNote: form.resultNote.trim(),
-      source: "demo",
+      source: initialFollowUp?.source || "demo",
+      sourceRow: initialFollowUp?.sourceRow,
+      edited: true,
+      updatedAt: new Date().toISOString(),
     });
   }
 
@@ -411,8 +457,8 @@ function FollowUpForm({ data, onSaved }: { data: OperationsData; onSaved: (follo
     <form className="ops-section followup-form" onSubmit={submit}>
       <div className="ops-section-heading">
         <div>
-          <h3>New follow-up</h3>
-          <p>One update per row makes history clear and easy to find.</p>
+          <h3>{initialFollowUp ? "Edit follow-up" : "New follow-up"}</h3>
+          <p>{initialFollowUp ? `Editing ${initialFollowUp.id}.` : "One update per row makes history clear and easy to find."}</p>
         </div>
         <span className="source-badge demo">Demo entry</span>
       </div>
@@ -423,14 +469,38 @@ function FollowUpForm({ data, onSaved }: { data: OperationsData; onSaved: (follo
         </label>
         <label>
           Type
-          <select className="select" value={form.type} onChange={(event) => setValue("type", event.target.value)}>
+          <select className="select" value={form.type} onChange={(event) => {
+            setForm((current) => ({
+              ...current,
+              type: event.target.value,
+              subjectId: "",
+              subjectType: event.target.value === "General" ? "General" : event.target.value === "Assignment" ? "" : event.target.value as "Client" | "HCA",
+              name: event.target.value === "Client" || event.target.value === "HCA" ? "" : current.name,
+            }));
+          }}>
             {types.map((type) => <option key={type}>{type}</option>)}
           </select>
         </label>
         <label className="span-two">
-          Client, HCA, or general item
-          <input className="input" list="followup-names" value={form.name} required placeholder="Start typing a name" onChange={(event) => setValue("name", event.target.value)} />
-          <datalist id="followup-names">{names.map((name) => <option key={name} value={name} />)}</datalist>
+          {form.type === "Client" || form.type === "HCA" ? `Select ${form.type}` : "Client, HCA, or general item"}
+          {form.type === "Client" || form.type === "HCA" ? (
+            <select className="input" value={form.subjectId} required onChange={(event) => {
+              const subject = data.subjects.find((candidate) => candidate.id === event.target.value);
+              setForm((current) => ({
+                ...current,
+                subjectId: subject?.id || "",
+                subjectType: subject?.type || "",
+                name: subject?.name || "",
+              }));
+            }}>
+              <option value="">Choose a person</option>
+              {peopleForType.map((subject) => (
+                <option key={subject.id} value={subject.id}>{subject.name} · {subject.stage}</option>
+              ))}
+            </select>
+          ) : (
+            <input className="input" value={form.name} required placeholder="General item or assignment" onChange={(event) => setValue("name", event.target.value)} />
+          )}
         </label>
         <label className="span-full">
           Note or update
@@ -471,7 +541,7 @@ function FollowUpForm({ data, onSaved }: { data: OperationsData; onSaved: (follo
       </div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="form-actions">
-        <button type="submit" className="button compact">Save demo follow-up</button>
+        <button type="submit" className="button compact">{initialFollowUp ? "Save changes" : "Save demo follow-up"}</button>
         <span>Saved only in this browser. It does not edit the workbook.</span>
       </div>
     </form>
@@ -482,10 +552,12 @@ function FollowUpTable({
   followUps,
   compact = false,
   onStatusUpdate,
+  onEdit,
 }: {
   followUps: FollowUp[];
   compact?: boolean;
   onStatusUpdate?: (id: string, status: FollowUpStatus) => void;
+  onEdit?: (followUp: FollowUp) => void;
 }) {
   const today = localDateString();
 
@@ -524,7 +596,9 @@ function FollowUpTable({
                   </div>
                 </td>
                 <td>
-                  <strong>{followUp.name || "General"}</strong>
+                  {followUp.subjectId ? (
+                    <Link className="person-link" href={`/operations/follow-ups?subject=${encodeURIComponent(followUp.subjectId)}`}>{followUp.name || "General"}</Link>
+                  ) : <strong>{followUp.name || "General"}</strong>}
                   <span className="cell-secondary">{followUp.type}</span>
                 </td>
                 <td>
@@ -535,17 +609,20 @@ function FollowUpTable({
                 <td><StatusBadge status={followUp.status} /></td>
                 {!compact ? (
                   <td>
-                    <span className={`source-badge ${followUp.source}`}>{followUp.source === "demo" ? "Demo" : "Workbook"}</span>
+                    <span className={`source-badge ${followUp.source}`}>{followUp.edited ? "Demo edit" : followUp.source === "demo" ? "Demo" : "Workbook"}</span>
                   </td>
                 ) : null}
                 {!compact ? (
                   <td className="row-actions">
-                    {followUp.source === "demo" && isActiveFollowUp(followUp) ? (
-                      <>
-                        <button type="button" className="text-button" onClick={() => onStatusUpdate?.(followUp.id, "Done")}>Complete</button>
-                        <button type="button" className="text-button muted" onClick={() => onStatusUpdate?.(followUp.id, "Cancelled")}>Cancel</button>
-                      </>
-                    ) : <span className="cell-secondary">—</span>}
+                    <>
+                      <button type="button" className="text-button" onClick={() => onEdit?.(followUp)}>Edit</button>
+                      {isActiveFollowUp(followUp) ? (
+                        <>
+                          <button type="button" className="text-button" onClick={() => onStatusUpdate?.(followUp.id, "Done")}>Complete</button>
+                          <button type="button" className="text-button muted" onClick={() => onStatusUpdate?.(followUp.id, "Cancelled")}>Cancel</button>
+                        </>
+                      ) : null}
+                    </>
                   </td>
                 ) : null}
               </tr>
@@ -653,11 +730,18 @@ function WorkbookTable({ view, rows }: { view: WorkbookView; rows: WorkbookRow[]
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}>
-              {view.columns.map((column) => (
+              {view.columns.map((column) => {
+                const value = row.values[column.key] || "";
+                const subjectId = row.values["Internal Client ID"] || row.values["Internal HCA ID"] || "";
+                const isName = column.key === "Client Name" || column.key === "HCA Name";
+                return (
                 <td key={column.key}>
-                  {row.values[column.key] || <span className="missing-value">—</span>}
+                  {isName && subjectId ? (
+                    <Link className="person-link" href={`/operations/follow-ups?subject=${encodeURIComponent(subjectId)}`}>{value}</Link>
+                  ) : value || <span className="missing-value">—</span>}
                 </td>
-              ))}
+                );
+              })}
             </tr>
           ))}
         </tbody>

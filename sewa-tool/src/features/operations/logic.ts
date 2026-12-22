@@ -36,6 +36,7 @@ export function filterFollowUps(
     owner?: string;
     status?: string;
     type?: string;
+    subjectId?: string;
     search?: string;
     activeOnly?: boolean;
   },
@@ -47,9 +48,17 @@ export function filterFollowUps(
     .filter((followUp) => !filters.owner || filters.owner === "All staff" || followUp.owner === filters.owner)
     .filter((followUp) => !filters.status || filters.status === "All statuses" || followUp.status === filters.status)
     .filter((followUp) => !filters.type || filters.type === "All types" || followUp.type === filters.type)
+    .filter((followUp) => !filters.subjectId || filters.subjectId === "All people" || followUp.subjectId === filters.subjectId)
     .filter((followUp) => !search || [followUp.name, followUp.note, followUp.owner, followUp.resultNote]
       .some((value) => value.toLocaleLowerCase().includes(search)))
     .sort(compareFollowUps);
+}
+
+export function mergeFollowUps(workbookFollowUps: FollowUp[], localFollowUps: FollowUp[]) {
+  const edits = new Map(localFollowUps.map((followUp) => [followUp.id, followUp]));
+  const merged = workbookFollowUps.map((followUp) => edits.get(followUp.id) || followUp);
+  const workbookIds = new Set(workbookFollowUps.map((followUp) => followUp.id));
+  return [...merged, ...localFollowUps.filter((followUp) => !workbookIds.has(followUp.id))];
 }
 
 export function localDateString(date = new Date()) {

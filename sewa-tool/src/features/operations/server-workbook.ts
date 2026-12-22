@@ -7,6 +7,7 @@ import JSZip from "jszip";
 import type {
   FollowUp,
   OperationsData,
+  SubjectOption,
   WorkbookRow,
   WorkbookView,
   WorkbookViewKey,
@@ -31,6 +32,7 @@ const viewDefinitions: Array<{
     title: "Client pipeline",
     description: "Clients currently waiting in the referral and CCU process.",
     columns: [
+      { key: "Internal Client ID", label: "Internal ID" },
       { key: "SN", label: "SN" },
       { key: "Client Name", label: "Client" },
       { key: "Phone / Main Contact", label: "Phone" },
@@ -47,6 +49,7 @@ const viewDefinitions: Array<{
     title: "HCA applicants",
     description: "New caregiver applicants awaiting review or paperwork.",
     columns: [
+      { key: "Internal HCA ID", label: "Internal ID" },
       { key: "HCA Name", label: "Applicant" },
       { key: "Phone", label: "Phone" },
       { key: "ZIP / Area", label: "ZIP / area" },
@@ -62,6 +65,7 @@ const viewDefinitions: Array<{
     title: "Ready-to-work HCAs",
     description: "Caregivers ready and waiting for a client match.",
     columns: [
+      { key: "Internal HCA ID", label: "Internal ID" },
       { key: "Employee ID", label: "Employee ID" },
       { key: "HCA Name", label: "HCA" },
       { key: "Phone", label: "Phone" },
@@ -78,6 +82,7 @@ const viewDefinitions: Array<{
     title: "Active HCAs",
     description: "Caregivers currently recorded as active employees.",
     columns: [
+      { key: "Internal HCA ID", label: "Internal ID" },
       { key: "Employee ID", label: "Employee ID" },
       { key: "HCA Name", label: "HCA" },
       { key: "Availability", label: "Availability" },
@@ -92,6 +97,7 @@ const viewDefinitions: Array<{
     title: "Client archive",
     description: "Archived client rows retained from the workbook for review.",
     columns: [
+      { key: "Internal Client ID", label: "Internal ID" },
       { key: "SN", label: "SN" },
       { key: "Client Name", label: "Client" },
       { key: "Phone / Main Contact", label: "Phone" },
@@ -145,9 +151,30 @@ async function loadWorkbook(): Promise<OperationsData> {
     .filter(Boolean)
     .sort();
 
+  const subjects = Object.values(views)
+    .flatMap((view) => view.rows.flatMap((row): SubjectOption[] => {
+      if (view.key === "clients" || view.key === "archive") {
+        const id = row.values["Internal Client ID"];
+        const name = row.values["Client Name"];
+        return id && name ? [{ id, name, type: "Client", stage: view.title, reference: row.values.SN || "" }] : [];
+      }
+      const id = row.values["Internal HCA ID"];
+      const name = row.values["HCA Name"];
+      return id && name ? [{
+        id,
+        name,
+        type: "HCA",
+        stage: view.title,
+        reference: row.values["Employee ID"] || "",
+      }] : [];
+    }))
+    .filter((subject, index, all) => all.findIndex((candidate) => candidate.id === subject.id) === index)
+    .sort((left, right) => left.name.localeCompare(right.name));
+
   return {
     followUps,
     views,
+    subjects,
     owners,
     loadedAt: new Date().toISOString(),
     sourceFile: path.basename(workbookPath),
@@ -167,18 +194,21 @@ function readFollowUps(worksheet: ParsedWorksheet): FollowUp[] {
       const status = row.values.Status || "Open";
       return {
         id: row.id,
+        subjectId: row.values["Subject ID"] || "",
+        subjectType: (row.values["Subject Type"] || "") as FollowUp["subjectType"],
         date: toDateKey(row.values.Date),
         type: row.values.Type || "General",
-        name: row.values.Name || "General follow-up",
+        name: row.values["Subject Name"] || row.values.Name || "General follow-up",
         note: row.values["Action / Note"] || "",
         owner: row.values.Owner || "",
         dueDate: toDateKey(row.values["Due / Follow-Up"]),
         status,
         resultNote: row.values["Result / Follow-Up Note"] || "",
-        actionRequired: status === "Done" || status === "Cancelled" ? "No" : "Yes",
-        completedDate: status === "Done" ? toDateKey(row.values.Date) : "",
+        actionRequired: row.values["Action Required"] === "No" || status === "Done" || status === "Cancelled" ? "No" : "Yes",
+        completedDate: toDateKey(row.values["Completed Date"] || (status === "Done" ? row.values.Date : "")),
         source: "workbook",
         sourceRow: row.sourceRow,
+        updatedAt: row.values["Updated At"] || "",
       };
     });
 }

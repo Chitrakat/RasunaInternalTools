@@ -19,6 +19,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         type: singleValue(params.type),
         mode: singleValue(params.mode),
         search: singleValue(params.search),
+        subjectId: singleValue(params.subject),
       }}
     />
   );

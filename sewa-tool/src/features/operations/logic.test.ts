@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { filterFollowUps, getFollowUpMetrics, isActiveFollowUp } from "./logic";
+import { filterFollowUps, getFollowUpMetrics, isActiveFollowUp, mergeFollowUps } from "./logic";
 import type { FollowUp } from "./types";
 
 const rows: FollowUp[] = [
   {
     id: "1",
+    subjectId: "CL-000001",
+    subjectType: "Client",
     date: "2026-12-18",
     type: "Client",
     name: "Open item",
@@ -20,6 +22,8 @@ const rows: FollowUp[] = [
   },
   {
     id: "2",
+    subjectId: "HCA-000001",
+    subjectType: "HCA",
     date: "2026-12-22",
     type: "HCA",
     name: "Due today",
@@ -34,6 +38,8 @@ const rows: FollowUp[] = [
   },
   {
     id: "3",
+    subjectId: "",
+    subjectType: "General",
     date: "2026-12-21",
     type: "General",
     name: "Done item",
@@ -48,6 +54,8 @@ const rows: FollowUp[] = [
   },
   {
     id: "4",
+    subjectId: "",
+    subjectType: "General",
     date: "2026-12-18",
     type: "General",
     name: "Note only",
@@ -85,5 +93,17 @@ describe("operations follow-up logic", () => {
   it("puts undated follow-ups after dated follow-ups", () => {
     const result = filterFollowUps(rows, { activeOnly: false });
     expect(result.map((row) => row.id)).toEqual(["1", "2", "3", "4"]);
+  });
+
+  it("replaces workbook follow-ups with browser edits and keeps new rows once", () => {
+    const edited = { ...rows[0], note: "Updated note", edited: true };
+    const newRow = { ...rows[1], id: "demo-1" };
+    expect(mergeFollowUps(rows, [edited, newRow])).toEqual([
+      edited,
+      rows[1],
+      rows[2],
+      rows[3],
+      newRow,
+    ]);
   });
 });
