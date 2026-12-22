@@ -1,8 +1,22 @@
 # 5. Dashboard and Daily Tasks
 
-Status: 🟡 Personalized daily dashboard direction decided; task lifecycle and permissions need confirmation (updated 2026-12-18)
+Status: 🟢 Excel-backed web demo implemented; task behavior and SQL migration still need confirmation (updated 2026-12-22)
 
 Depends on: [01-caregiver-matching-system.md](01-caregiver-matching-system.md) (database, statuses, assignments).
+
+## Current Web Demo
+
+The app now includes an Operations area that reads `template/RASUNA Master Operations.xlsx` on the server and caches the normalized result until the workbook changes or the server restarts:
+
+- `/operations` — owner-filtered dashboard, due/overdue metrics, active queue, pipeline snapshot, and data-quality links
+- `/operations/follow-ups` — searchable follow-up queue plus structured follow-up entry
+- `/operations/records/clients` — client pipeline view
+- `/operations/records/applicants` — applicant view
+- `/operations/records/ready` — ready-to-work HCA view
+- `/operations/records/active` — active HCA view
+- `/operations/records/archive` — archive view
+
+Workbook records are read-only in the demo. New follow-ups are stored only in that browser so staff can review the flow without changing the source workbook. The normalized `FollowUp` and `WorkbookView` data shapes are intended to be replaced by SQL queries without redesigning the screens.
 
 ## Context
 

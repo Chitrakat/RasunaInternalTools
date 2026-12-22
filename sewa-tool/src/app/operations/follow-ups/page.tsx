@@ -1,0 +1,30 @@
+import { OperationsApp } from "@/components/operations/OperationsApp";
+import { getOperationsData } from "@/features/operations/server-workbook";
+
+export const dynamic = "force-dynamic";
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function Page({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const data = await getOperationsData();
+  return (
+    <OperationsApp
+      data={data}
+      view="follow-ups"
+      openForm={singleValue(params.new) === "1"}
+      initialFilters={{
+        owner: singleValue(params.owner),
+        status: singleValue(params.status),
+        type: singleValue(params.type),
+        mode: singleValue(params.mode),
+        search: singleValue(params.search),
+      }}
+    />
+  );
+}
+
+function singleValue(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+

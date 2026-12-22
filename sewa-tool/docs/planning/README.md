@@ -28,10 +28,11 @@ This folder tracks feature requests, open problems, and design decisions raised 
 | Caregiver form intake and field changes | 🟡 WordPress automation delegated, but should target the future authoritative app rather than create a long-term spreadsheet source |
 | Spreadsheet-to-app migration | 🟡 Workbook profiled; app approved as the post-cutover source of truth; migration snapshot, cleanup, and Verveware history remain unresolved |
 | Google Sheets-backed web MVP | 🟡 Plan added; native Sheet, client-owned API access, workflow rules, and staff identities pending |
+| Excel-backed web operations demo | 🟢 Dashboard, follow-up queue/entry, and workbook views implemented as a SQL-ready demonstration |
 
 ## Execution Order
 
-The active MVP direction is the [Google Sheets-backed web MVP](06-google-sheets-web-mvp.md). Follow that plan first to validate the dashboard and daily follow-up workflow without creating a second writable system. The longer-term sequence below remains a possible expansion after staff validate the MVP.
+The active demonstration is the Excel-backed web operations prototype described in [05-dashboard-and-tasks.md](05-dashboard-and-tasks.md). Use it to validate the dashboard and daily follow-up workflow before connecting a permanent SQL data store. The [Google Sheets-backed web MVP](06-google-sheets-web-mvp.md) remains an optional intermediate direction only if a Google Sheet must remain writable during the pilot. Do not establish parallel writable systems.
 
 1. **Review the assignment/ID prototype** — also viewable in the app at `/assignment-history` (sidebar: Operations → Assignment History (Prototype); in-memory demo data only) — agree the assignment fields and proposed client/HCA ID rules before adapting them to the shared workbook.
 2. **Stabilize spreadsheet identity/data** — select the migration snapshot and sync/cutover approach; agree how internal IDs and staff-maintained Client/Employee IDs are carried across tabs.
