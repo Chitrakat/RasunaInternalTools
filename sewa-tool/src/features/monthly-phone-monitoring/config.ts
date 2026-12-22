@@ -27,6 +27,6 @@ export const quarterlyDocumentConfig: DocumentTemplateConfig = {
   title: "Quarterly Conference",
   templateUrl: "/template/quarterly-conference-TEMPLATE.docx",
   filenamePrefix: "Quarterly_Conference",
-  yearMarker: "[[YEAR]]",
+  yearMarker: "[YEAR]",
   complianceRowName: "Quarterly Conference",
 };
