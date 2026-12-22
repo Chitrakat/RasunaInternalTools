@@ -674,7 +674,7 @@ function SourceNotice({ data }: { data: OperationsData }) {
         <strong>Excel-backed demo:</strong> imported {data.followUps.length} follow-ups from {data.sourceFile}.
         New follow-ups stay in this browser and do not modify the workbook.
       </p>
-      <span className="source-time">Loaded {new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(new Date(data.loadedAt))}</span>
+      <span className="source-time">Read-only workbook data</span>
     </div>
   );
 }
