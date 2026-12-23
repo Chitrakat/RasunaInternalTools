@@ -52,6 +52,7 @@ type Props = {
   initialFilters?: Partial<InitialFollowUpFilters>;
   initialRecordFilters?: Partial<RecordFilters>;
   openForm?: boolean;
+  initialAddForId?: string;
   initialEditId?: string;
   initialCompleteId?: string;
 };
@@ -67,6 +68,7 @@ export function OperationsApp({
   initialFilters,
   initialRecordFilters,
   openForm = false,
+  initialAddForId,
   initialEditId,
   initialCompleteId,
 }: Props) {
@@ -87,6 +89,7 @@ export function OperationsApp({
           followUps={allFollowUps}
           initialFilters={initialFilters}
           openForm={openForm}
+          initialAddForId={initialAddForId}
           initialEditId={initialEditId}
           initialCompleteId={initialCompleteId}
         />
@@ -208,6 +211,9 @@ function OperationsDashboard({ data, followUps }: { data: OperationsData; follow
           <FollowUpTable
             followUps={activeFollowUps}
             compact
+            onAddFollowUp={(followUp) => {
+              router.push(`/operations/follow-ups?new=1&addFor=${encodeURIComponent(followUp.id)}`);
+            }}
             onEdit={(followUp) => {
               router.push(`/operations/follow-ups?edit=${encodeURIComponent(followUp.id)}`);
             }}
@@ -267,6 +273,7 @@ function FollowUpWorkspace({
   followUps,
   initialFilters,
   openForm,
+  initialAddForId,
   initialEditId,
   initialCompleteId,
 }: {
@@ -274,6 +281,7 @@ function FollowUpWorkspace({
   followUps: FollowUp[];
   initialFilters?: Partial<InitialFollowUpFilters>;
   openForm: boolean;
+  initialAddForId?: string;
   initialEditId?: string;
   initialCompleteId?: string;
 }) {
@@ -288,6 +296,9 @@ function FollowUpWorkspace({
     ? followUps.find((followUp) => followUp.id === initialEditId) || null
     : null;
   const [editingFollowUp, setEditingFollowUp] = useState<FollowUp | null>(initialEditingFollowUp);
+  const initialAddFrom = initialAddForId
+    ? followUps.find((followUp) => followUp.id === initialAddForId) || null
+    : null;
   const [notice, setNotice] = useState("");
   const [filters, setFilters] = useState<FollowUpFilters>({
     owner: initialFilters?.owner || allStaff,
@@ -423,6 +434,7 @@ function FollowUpWorkspace({
           key={editingFollowUp?.id || "new-follow-up"}
           data={data}
           initialFollowUp={editingFollowUp}
+          initialAddFrom={initialAddFrom}
           onSaved={async (followUp) => {
             const createsLinkedFollowUp = Boolean(
               editingFollowUp
@@ -755,21 +767,23 @@ function CompleteFollowUpDialog({
 function FollowUpForm({
   data,
   initialFollowUp,
+  initialAddFrom,
   onSaved,
 }: {
   data: OperationsData;
   initialFollowUp: FollowUp | null;
+  initialAddFrom?: FollowUp | null;
   onSaved: (followUp: FollowUp) => Promise<void>;
 }) {
   const [form, setForm] = useState({
     date: initialFollowUp?.date || localDateString(),
-    type: initialFollowUp?.type || "General",
-    subjectId: initialFollowUp?.subjectId || "",
-    subjectType: initialFollowUp?.subjectType || "Client" as "Client" | "HCA" | "General" | "",
-    name: initialFollowUp?.name || "",
+    type: initialFollowUp?.type || initialAddFrom?.type || "General",
+    subjectId: initialFollowUp?.subjectId || initialAddFrom?.subjectId || "",
+    subjectType: initialFollowUp?.subjectType || initialAddFrom?.subjectType || "Client" as "Client" | "HCA" | "General" | "",
+    name: initialFollowUp?.name || initialAddFrom?.name || "",
     note: initialFollowUp?.note || "",
     actionRequired: initialFollowUp?.actionRequired || "Yes" as "Yes" | "No",
-    owner: initialFollowUp?.owner || data.owners[0] || "",
+    owner: initialFollowUp?.owner || initialAddFrom?.owner || data.owners[0] || "",
     dueDate: initialFollowUp?.dueDate || "",
     status: (initialFollowUp?.status || "Open") as FollowUpStatus,
     resultNote: initialFollowUp?.resultNote || "",
@@ -803,8 +817,8 @@ function FollowUpForm({
     try {
       await onSaved({
         id: initialFollowUp?.id || `pending-${crypto.randomUUID()}`,
-        parentId: initialFollowUp?.parentId || "",
-        threadId: initialFollowUp?.threadId || "",
+        parentId: initialFollowUp?.parentId || initialAddFrom?.id || "",
+        threadId: initialFollowUp?.threadId || initialAddFrom?.threadId || initialAddFrom?.id || "",
         ...form,
         subjectId: form.subjectId,
         subjectType: form.subjectId
@@ -949,12 +963,14 @@ function FollowUpTable({
   threadFollowUps = followUps,
   compact = false,
   onStatusUpdate,
+  onAddFollowUp,
   onEdit,
 }: {
   followUps: FollowUp[];
   threadFollowUps?: FollowUp[];
   compact?: boolean;
   onStatusUpdate?: (id: string, status: FollowUpStatus) => void;
+  onAddFollowUp?: (followUp: FollowUp) => void;
   onEdit?: (followUp: FollowUp) => void;
 }) {
   const today = localDateString();
@@ -1013,14 +1029,12 @@ function FollowUpTable({
                         </div>
                         <p className={compact ? "cell-clamp" : ""}>{entry.note || entry.resultNote || "—"}</p>
                         {entry.resultNote ? <span className="cell-result">Result: {entry.resultNote}</span> : null}
-                        {!compact && index > 0 ? (
-                          <div className="note-entry-actions">
-                            <button type="button" className="text-button note-edit" onClick={() => onEdit?.(entry)}>Edit</button>
-                            {isActiveFollowUp(entry) ? (
-                              <button type="button" className="text-button" onClick={() => onStatusUpdate?.(entry.id, "Done")}>Complete</button>
-                            ) : null}
-                          </div>
-                        ) : null}
+                        <div className="note-entry-actions">
+                          <button type="button" className="text-button note-edit" onClick={() => onEdit?.(entry)}>Edit</button>
+                          {!compact && index > 0 && isActiveFollowUp(entry) ? (
+                            <button type="button" className="text-button" onClick={() => onStatusUpdate?.(entry.id, "Done")}>Complete</button>
+                          ) : null}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1048,7 +1062,7 @@ function FollowUpTable({
                   </td>
                 ) : (
                   <td className="row-actions" data-label="Actions">
-                    <button type="button" className="text-button" onClick={() => onEdit?.(followUp)}>Edit</button>
+                    <button type="button" className="text-button" onClick={() => onAddFollowUp?.(followUp)}>Add Follow Up</button>
                     {isActiveFollowUp(followUp) ? (
                       <button type="button" className="text-button" onClick={() => onStatusUpdate?.(followUp.id, "Done")}>Complete</button>
                     ) : null}

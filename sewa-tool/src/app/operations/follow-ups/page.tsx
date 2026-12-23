@@ -13,6 +13,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       data={data}
       view="follow-ups"
       openForm={singleValue(params.new) === "1"}
+      initialAddForId={singleValue(params.addFor)}
       initialEditId={singleValue(params.edit)}
       initialCompleteId={singleValue(params.complete)}
       initialFilters={{
