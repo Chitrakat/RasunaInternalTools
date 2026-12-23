@@ -21,6 +21,10 @@ export function getFollowUpMetrics(followUps: FollowUp[], today = localDateStrin
     active: active.length,
     dueToday: active.filter((followUp) => followUp.dueDate === today).length,
     overdue: active.filter((followUp) => followUp.dueDate && followUp.dueDate < today).length,
+    completedToday: followUps.filter((followUp) => {
+      const completed = followUp.completedDate || (followUp.status === "Done" ? followUp.date : "");
+      return followUp.status === "Done" && completed === today;
+    }).length,
     completedThisWeek: followUps.filter((followUp) => {
       const completed = followUp.completedDate || (followUp.status === "Done" ? followUp.date : "");
       return followUp.status === "Done" && completed >= weekAgo && completed <= today;
@@ -34,7 +38,7 @@ export function filterFollowUps(
   followUps: FollowUp[],
   filters: {
     owner?: string;
-    status?: string;
+    status?: string | string[];
     type?: string;
     subjectId?: string;
     search?: string;
@@ -46,7 +50,12 @@ export function filterFollowUps(
   return followUps
     .filter((followUp) => !filters.activeOnly || isActiveFollowUp(followUp))
     .filter((followUp) => !filters.owner || filters.owner === "All staff" || followUp.owner === filters.owner)
-    .filter((followUp) => !filters.status || filters.status === "All statuses" || followUp.status === filters.status)
+    .filter((followUp) => {
+      if (!filters.status || filters.status === "All statuses") return true;
+      return Array.isArray(filters.status)
+        ? filters.status.length === 0 || filters.status.includes(followUp.status)
+        : followUp.status === filters.status;
+    })
     .filter((followUp) => !filters.type || filters.type === "All types" || followUp.type === filters.type)
     .filter((followUp) => !filters.subjectId || filters.subjectId === "All people" || followUp.subjectId === filters.subjectId)
     .filter((followUp) => !search || [followUp.name, followUp.note, followUp.owner, followUp.resultNote]

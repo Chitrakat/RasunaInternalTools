@@ -15,10 +15,11 @@ export type FollowUp = {
   resultNote: string;
   actionRequired: "Yes" | "No";
   completedDate: string;
-  source: "workbook" | "demo";
+  source: "workbook" | "sheet" | "demo";
   sourceRow?: number;
   edited?: boolean;
   updatedAt?: string;
+  version?: string;
 };
 
 export type WorkbookRow = {
@@ -27,7 +28,7 @@ export type WorkbookRow = {
   values: Record<string, string>;
 };
 
-export type WorkbookViewKey = "clients" | "applicants" | "ready" | "active" | "archive";
+export type WorkbookViewKey = "clients" | "applicants" | "ready" | "active" | "serving" | "archive";
 
 export type WorkbookView = {
   key: WorkbookViewKey;
@@ -36,6 +37,25 @@ export type WorkbookView = {
   description: string;
   columns: Array<{ key: string; label: string }>;
   rows: WorkbookRow[];
+};
+
+export type AssignmentStatus = "Active" | "Ended" | "Cancelled";
+
+export type Assignment = {
+  id: string;
+  hcaId: string;
+  hcaName: string;
+  clientId: string;
+  clientName: string;
+  assignedDate: string;
+  startDate: string;
+  endDate: string;
+  status: AssignmentStatus;
+  recordedBy: string;
+  notes: string;
+  sourceRow?: number;
+  updatedAt?: string;
+  version?: string;
 };
 
 export type SubjectOption = {
@@ -49,9 +69,13 @@ export type SubjectOption = {
 export type OperationsData = {
   followUps: FollowUp[];
   views: Record<WorkbookViewKey, WorkbookView>;
+  assignments: Assignment[];
   subjects: SubjectOption[];
   owners: string[];
   loadedAt: string;
   sourceFile: string;
+  sourceKind: "workbook" | "sheet";
+  writable: boolean;
+  warnings: string[];
 };
 

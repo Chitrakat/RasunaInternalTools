@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 
 import { OperationsApp } from "@/components/operations/OperationsApp";
-import { getOperationsData } from "@/features/operations/server-workbook";
+import { getOperationsData } from "@/features/operations/server-operations";
 import type { WorkbookViewKey } from "@/features/operations/types";
 
 export const dynamic = "force-dynamic";
 
-const allowedViews = new Set<WorkbookViewKey>(["clients", "applicants", "ready", "active", "archive"]);
+const allowedViews = new Set<WorkbookViewKey>(["clients", "applicants", "ready", "active", "serving", "archive"]);
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

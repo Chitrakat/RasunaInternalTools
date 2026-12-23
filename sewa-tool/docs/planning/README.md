@@ -27,7 +27,7 @@ This folder tracks feature requests, open problems, and design decisions raised 
 | Dashboard + daily tasks | 🟡 Daily-follow-up rows are event notes; task rules and dashboard priorities need confirmation |
 | Caregiver form intake and field changes | 🟡 WordPress automation delegated, but should target the future authoritative app rather than create a long-term spreadsheet source |
 | Spreadsheet-to-app migration | 🟡 Workbook profiled; app approved as the post-cutover source of truth; migration snapshot, cleanup, and Verveware history remain unresolved |
-| Google Sheets-backed web MVP | 🟡 Plan added; native Sheet, client-owned API access, workflow rules, and staff identities pending |
+| Google Sheets-backed web MVP | 🟢 Integration implemented; native Sheet, company-owned API access, hardened schema, and staff pilot pending |
 | Excel-backed web operations demo | 🟢 Dashboard, follow-up queue/entry, and workbook views implemented as a SQL-ready demonstration |
 
 ## Execution Order

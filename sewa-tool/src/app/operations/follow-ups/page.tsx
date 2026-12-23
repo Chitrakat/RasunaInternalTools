@@ -1,5 +1,5 @@
 import { OperationsApp } from "@/components/operations/OperationsApp";
-import { getOperationsData } from "@/features/operations/server-workbook";
+import { getOperationsData } from "@/features/operations/server-operations";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       data={data}
       view="follow-ups"
       openForm={singleValue(params.new) === "1"}
+      initialEditId={singleValue(params.edit)}
       initialFilters={{
         owner: singleValue(params.owner),
         status: singleValue(params.status),

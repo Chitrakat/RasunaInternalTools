@@ -76,6 +76,7 @@ describe("operations follow-up logic", () => {
       active: 2,
       dueToday: 1,
       overdue: 1,
+      completedToday: 0,
       completedThisWeek: 1,
       missingOwner: 0,
       missingDueDate: 0,
@@ -83,11 +84,23 @@ describe("operations follow-up logic", () => {
     expect(isActiveFollowUp(rows[3])).toBe(false);
   });
 
+  it("counts follow-ups completed today", () => {
+    expect(getFollowUpMetrics([
+      ...rows,
+      { ...rows[2], id: "5", completedDate: "2026-12-22" },
+    ], "2026-12-22").completedToday).toBe(1);
+  });
+
   it("filters by owner and search without mutating source rows", () => {
     const originalOrder = rows.map((row) => row.id);
     const result = filterFollowUps(rows, { owner: "Kathleen", search: "paperwork" });
     expect(result.map((row) => row.id)).toEqual(["2"]);
     expect(rows.map((row) => row.id)).toEqual(originalOrder);
+  });
+
+  it("filters by multiple selected statuses", () => {
+    expect(filterFollowUps(rows, { status: ["Open", "In Progress"] }).map((row) => row.id))
+      .toEqual(["1", "2", "4"]);
   });
 
   it("puts undated follow-ups after dated follow-ups", () => {

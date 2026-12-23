@@ -1,6 +1,6 @@
 # 6. Google Sheets-Backed Web Dashboard and Follow-Up MVP
 
-Status: 🟡 Plan proposed; source Sheet, access, workflow rules, and approved staff identities pending (updated 2026-12-18)
+Status: 🟢 Integration implemented; authoritative Sheet URL/ID, hardened tabs, service access, staff allowlist, and test pilot pending (updated 2026-12-22)
 
 Depends on:
 - [02-authentication-plan.md](02-authentication-plan.md) — approved-user and role requirements
@@ -12,6 +12,19 @@ Depends on:
 Build a web dashboard and daily follow-up workflow backed by the client's native Google Sheet. The Google Sheet remains the single operational source of truth for the MVP. The Next.js app reads it and submits controlled row updates through the server-side Google Sheets API.
 
 This is intentionally an operations MVP, not a spreadsheet replacement or SQL migration. The web app should make the highest-frequency workflow safer and easier without creating a second writable data store.
+
+The repository now includes:
+
+- a server-only Google Sheets adapter;
+- Auth.js Google sign-in and approved-email allowlist support;
+- persistent follow-up create/update/complete/cancel flows;
+- client/HCA create/edit and lifecycle transitions;
+- `SERVING CLIENTS` and `ASSIGNMENT HISTORY` support;
+- CSV and Excel exports;
+- stable-ID, required-header, duplicate-ID, version-conflict, and API-error checks;
+- visible configuration/error states rather than workbook/browser fallbacks.
+
+These features are not connected to production data until one authoritative Sheet is selected, the required tabs/columns are hardened, a service account is granted access, and staff identities are configured.
 
 ## Scope Decision
 

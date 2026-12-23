@@ -12,103 +12,13 @@ import type {
   WorkbookView,
   WorkbookViewKey,
 } from "./types";
+import { viewDefinitions, type ViewDefinition } from "./sheet-schema";
 
 const workbookPath = path.join(process.cwd(), "template", "RASUNA Master Operations.xlsx");
 
 let cached: OperationsData | null = null;
 let cachedMtime = 0;
 let pending: Promise<OperationsData> | null = null;
-
-const viewDefinitions: Array<{
-  key: WorkbookViewKey;
-  sheetName: string;
-  title: string;
-  description: string;
-  columns: Array<{ key: string; label: string }>;
-}> = [
-  {
-    key: "clients",
-    sheetName: "CLIENT PIPELINE",
-    title: "Client pipeline",
-    description: "Clients currently waiting in the referral and CCU process.",
-    columns: [
-      { key: "Internal Client ID", label: "Internal ID" },
-      { key: "SN", label: "SN" },
-      { key: "Client Name", label: "Client" },
-      { key: "Phone / Main Contact", label: "Phone" },
-      { key: "City", label: "City" },
-      { key: "ZIP", label: "ZIP" },
-      { key: "Client Status", label: "Status" },
-      { key: "Owner", label: "Owner" },
-      { key: "Next Follow-Up", label: "Next follow-up" },
-    ],
-  },
-  {
-    key: "applicants",
-    sheetName: "HCA APPLICANTS",
-    title: "HCA applicants",
-    description: "New caregiver applicants awaiting review or paperwork.",
-    columns: [
-      { key: "Internal HCA ID", label: "Internal ID" },
-      { key: "HCA Name", label: "Applicant" },
-      { key: "Phone", label: "Phone" },
-      { key: "ZIP / Area", label: "ZIP / area" },
-      { key: "Experience", label: "Experience" },
-      { key: "Employment Status", label: "Status" },
-      { key: "Status Date", label: "Status date" },
-      { key: "Paperwork / ID", label: "Paperwork" },
-    ],
-  },
-  {
-    key: "ready",
-    sheetName: "READY TO WORK HCA",
-    title: "Ready-to-work HCAs",
-    description: "Caregivers ready and waiting for a client match.",
-    columns: [
-      { key: "Internal HCA ID", label: "Internal ID" },
-      { key: "Employee ID", label: "Employee ID" },
-      { key: "HCA Name", label: "HCA" },
-      { key: "Phone", label: "Phone" },
-      { key: "ZIP / Area", label: "ZIP / area" },
-      { key: "Availability", label: "Availability" },
-      { key: "Experience", label: "Experience" },
-      { key: "Employment Status", label: "Status" },
-      { key: "Owner", label: "Owner" },
-    ],
-  },
-  {
-    key: "active",
-    sheetName: "ACTIVE EMPLOYEES",
-    title: "Active HCAs",
-    description: "Caregivers currently recorded as active employees.",
-    columns: [
-      { key: "Internal HCA ID", label: "Internal ID" },
-      { key: "Employee ID", label: "Employee ID" },
-      { key: "HCA Name", label: "HCA" },
-      { key: "Availability", label: "Availability" },
-      { key: "Employment Status", label: "Status" },
-      { key: "TTP", label: "TTP" },
-      { key: "Owner", label: "Owner" },
-    ],
-  },
-  {
-    key: "archive",
-    sheetName: "Archive",
-    title: "Client archive",
-    description: "Archived client rows retained from the workbook for review.",
-    columns: [
-      { key: "Internal Client ID", label: "Internal ID" },
-      { key: "SN", label: "SN" },
-      { key: "Client Name", label: "Client" },
-      { key: "Phone / Main Contact", label: "Phone" },
-      { key: "City", label: "City" },
-      { key: "ZIP", label: "ZIP" },
-      { key: "Client Status", label: "Status" },
-      { key: "Owner", label: "Owner" },
-      { key: "Pertinent Note", label: "Note" },
-    ],
-  },
-];
 
 export async function getOperationsData() {
   const workbookStat = await stat(workbookPath);
@@ -135,13 +45,19 @@ async function loadWorkbook(): Promise<OperationsData> {
     await readWorksheet(workbook, sheets["DAILY FOLLOW-UP"], sharedStrings),
   );
   const views = Object.fromEntries(
-    await Promise.all(viewDefinitions.map(async (definition) => [
-      definition.key,
-      readView(
-        await readWorksheet(workbook, sheets[definition.sheetName], sharedStrings),
-        definition,
-      ),
-    ])),
+    await Promise.all(viewDefinitions.map(async (definition) => {
+      const sheetPath = sheets[definition.sheetName];
+      if (!sheetPath && definition.optional) {
+        return [definition.key, emptyView(definition)] as const;
+      }
+      return [
+        definition.key,
+        readView(
+          await readWorksheet(workbook, sheetPath, sharedStrings),
+          definition,
+        ),
+      ] as const;
+    })),
   ) as Record<WorkbookViewKey, WorkbookView>;
 
   const owners = [...new Set([
@@ -153,7 +69,7 @@ async function loadWorkbook(): Promise<OperationsData> {
 
   const subjects = Object.values(views)
     .flatMap((view) => view.rows.flatMap((row): SubjectOption[] => {
-      if (view.key === "clients" || view.key === "archive") {
+      if (view.key === "clients" || view.key === "serving" || view.key === "archive") {
         const id = row.values["Internal Client ID"];
         const name = row.values["Client Name"];
         return id && name ? [{ id, name, type: "Client", stage: view.title, reference: row.values.SN || "" }] : [];
@@ -174,10 +90,14 @@ async function loadWorkbook(): Promise<OperationsData> {
   return {
     followUps,
     views,
+    assignments: [],
     subjects,
     owners,
     loadedAt: new Date().toISOString(),
     sourceFile: path.basename(workbookPath),
+    sourceKind: "workbook",
+    writable: false,
+    warnings: ["Local workbook mode is for development only. Production saves require Google Sheets configuration."],
   };
 }
 
@@ -215,9 +135,9 @@ function readFollowUps(worksheet: ParsedWorksheet): FollowUp[] {
 
 function readView(
   worksheet: ParsedWorksheet,
-  definition: (typeof viewDefinitions)[number],
+  definition: ViewDefinition,
 ): WorkbookView {
-  const identityColumn = definition.key === "clients" || definition.key === "archive"
+  const identityColumn = definition.idHeader === "Internal Client ID"
     ? "Client Name"
     : "HCA Name";
 
@@ -234,6 +154,10 @@ function readView(
         ),
       })),
   };
+}
+
+function emptyView(definition: ViewDefinition): WorkbookView {
+  return { ...definition, rows: [] };
 }
 
 function readRows(worksheet: ParsedWorksheet) {

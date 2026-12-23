@@ -1,5 +1,5 @@
-import { AssignmentHistoryPage } from "@/components/AssignmentHistoryPage";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <AssignmentHistoryPage />;
+  redirect("/operations/assignments");
 }

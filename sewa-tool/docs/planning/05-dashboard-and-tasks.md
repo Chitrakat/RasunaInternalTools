@@ -1,6 +1,6 @@
 # 5. Dashboard and Daily Tasks
 
-Status: 🟢 Excel-backed web demo implemented; task behavior and SQL migration still need confirmation (updated 2026-12-22)
+Status: 🟢 Google Sheets integration implemented; authoritative Sheet/access configuration and staff pilot remain pending (updated 2026-12-22)
 
 Depends on: [01-caregiver-matching-system.md](01-caregiver-matching-system.md) (database, statuses, assignments).
 
@@ -16,11 +16,16 @@ The app now includes an Operations area that reads `template/RASUNA Master Opera
 - `/operations/records/active` — active HCA view
 - `/operations/records/archive` — archive view
 
-Workbook records are read-only in the demo. New follow-ups and edits are stored only in that browser so staff can review the flow without changing the source workbook. The normalized `FollowUp` and `WorkbookView` data shapes are intended to be replaced by SQL queries without redesigning the screens.
+The app now supports two explicit modes:
 
-The demo workbook now contains stable `Internal Client ID` and `Internal HCA ID` columns. `DAILY FOLLOW-UP` also contains `Follow-Up ID`, subject relationship fields, action/completion fields, and audit columns. Historical rows that cannot be linked confidently remain unlinked for staff review rather than being matched by name alone.
+- `workbook` — read-only local Excel demo; temporary follow-up changes stay in that browser.
+- `sheets` — server-only Google Sheets reads and writes, individual Google sign-in, stable-ID mutations, conflict checks, client/HCA lifecycle transitions, Serving Clients, assignment history, and CSV/Excel exports.
 
-In the web app, Client/HCA follow-ups require selecting a stable person record. A person name links to that person's searchable follow-up history, and existing workbook follow-ups can be edited in place as browser-only overrides for the demo. The same row is replaced in the UI rather than duplicated.
+Production does not silently fall back to workbook or browser storage. If the Sheets configuration is missing or the required schema is invalid, the operations UI displays a visible failure.
+
+The demo workbook contains stable `Internal Client ID` and `Internal HCA ID` columns. The production Sheet adapter additionally requires record lifecycle/audit/version columns in writable tabs, `ASSIGNMENT HISTORY`, and `SERVING CLIENTS`. Historical rows without stable IDs are rejected rather than being guessed or matched by name alone.
+
+In the web app, Client/HCA follow-ups require selecting a stable person record. A person name links to that person's searchable follow-up history. In Sheets mode the same stable-ID row is updated after a version check; in workbook mode edits remain browser-only demo overrides.
 
 ## Context
 

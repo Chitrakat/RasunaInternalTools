@@ -1,5 +1,5 @@
 import { OperationsApp } from "@/components/operations/OperationsApp";
-import { getOperationsData } from "@/features/operations/server-workbook";
+import { getOperationsData } from "@/features/operations/server-operations";
 
 export const dynamic = "force-dynamic";
 

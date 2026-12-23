@@ -32,6 +32,10 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+client_secret_*.json
+service-account*.json
+google-credentials*.json
 
 # local workbook exports contain operational staff/client data
 /template/RASUNA Master Operations MVP.xlsx
