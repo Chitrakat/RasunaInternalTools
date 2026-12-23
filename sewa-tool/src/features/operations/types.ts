@@ -3,6 +3,8 @@ export type FollowUpStatus = "Open" | "In Progress" | "Done" | "Cancelled";
 
 export type FollowUp = {
   id: string;
+  parentId?: string;
+  threadId?: string;
   subjectId: string;
   subjectType: "Client" | "HCA" | "General" | "";
   date: string;

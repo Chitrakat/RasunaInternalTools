@@ -143,6 +143,7 @@ export async function appendFollowUp(input: Omit<FollowUp, "id" | "source" | "so
     updatedAt: now,
     version: randomUUID(),
   };
+  followUp.threadId = followUp.threadId || (followUp.parentId ? followUp.threadId : id);
   if (followUp.status === "Done" && !followUp.completedDate) {
     followUp.completedDate = localIsoDate();
   }
@@ -186,6 +187,51 @@ export async function updateFollowUp(
   });
   await updateRow("DAILY FOLLOW-UP", table.headers, match.sourceRow, nextValues);
   return next;
+}
+
+export async function updateFollowUpThreadStatus(
+  id: string,
+  status: FollowUp["status"],
+  resultNote: string,
+  requestedCompletedDate: string,
+  actor: string,
+) {
+  const table = await requireTable("DAILY FOLLOW-UP");
+  ensureHeaders("DAILY FOLLOW-UP", table.headers, followUpHeaders);
+  const target = findUniqueRow(table, "Follow-Up ID", id);
+  const targetValues = rowRecord(table.headers, target.values);
+  const threadId = targetValues["Thread ID"] || targetValues["Follow-Up ID"];
+  const idIndex = table.headers.indexOf("Follow-Up ID");
+  const threadIndex = table.headers.indexOf("Thread ID");
+  const matches = table.rows.filter(({ values }) =>
+    values[idIndex] === threadId || values[threadIndex] === threadId,
+  );
+  if (!matches.length) throw new Error(`Follow-up thread "${threadId}" was not found.`);
+
+  const now = new Date().toISOString();
+  const completedDate = status === "Done" ? requestedCompletedDate : "";
+  const updates = matches.map((match) => {
+    const current = rowRecord(table.headers, match.values);
+    const next: FollowUp | null = parseFollowUp(current, match.sourceRow);
+    if (!next) throw new Error(`Follow-up "${current["Follow-Up ID"]}" is not valid.`);
+    const updated: FollowUp = {
+      ...next,
+      status,
+      actionRequired: status === "Done" || status === "Cancelled" ? "No" : "Yes",
+      completedDate,
+      resultNote: current["Follow-Up ID"] === id ? resultNote : next.resultNote,
+      updatedAt: now,
+      version: randomUUID(),
+    };
+    return rowUpdate(
+      "DAILY FOLLOW-UP",
+      table.headers,
+      match.sourceRow,
+      { ...current, ...followUpValues(updated, actor, now) },
+    );
+  });
+  await batchUpdateRows(updates);
+  return { id, threadId, status, completedDate };
 }
 
 export async function appendRecord(input: RecordInput, actor: string) {
@@ -431,6 +477,8 @@ function toWorkbookView(definition: ViewDefinition, table: RawTable | null): Wor
 function followUpValues(followUp: FollowUp, actor: string, now: string) {
   return {
     "Follow-Up ID": followUp.id,
+    "Parent Follow-Up ID": followUp.parentId || "",
+    "Thread ID": followUp.threadId || followUp.id,
     Date: followUp.date,
     Type: followUp.type,
     "Subject ID": followUp.subjectId,

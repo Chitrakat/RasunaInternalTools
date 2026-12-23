@@ -121,6 +121,8 @@ export const viewDefinitions: ViewDefinition[] = [
 
 export const followUpHeaders = [
   "Follow-Up ID",
+  "Parent Follow-Up ID",
+  "Thread ID",
   "Date",
   "Type",
   "Subject ID",
@@ -172,6 +174,8 @@ export function parseFollowUp(values: Record<string, string>, sourceRow: number)
   const status = values.Status || "Open";
   return {
     id: values["Follow-Up ID"] || `daily-follow-up-${sourceRow}`,
+    parentId: values["Parent Follow-Up ID"] || "",
+    threadId: values["Thread ID"] || "",
     subjectId: values["Subject ID"] || "",
     subjectType: (values["Subject Type"] || "") as FollowUp["subjectType"],
     date: normalizeSheetDate(values.Date),

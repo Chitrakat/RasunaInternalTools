@@ -63,6 +63,33 @@ export function filterFollowUps(
     .sort(compareFollowUps);
 }
 
+export function getFollowUpThread(
+  followUps: FollowUp[],
+  followUp: FollowUp,
+) {
+  const threadId = followUp.threadId || followUp.id;
+  return followUps
+    .filter((item) => (item.threadId || item.id) === threadId || item.id === followUp.parentId)
+    .sort((left, right) => {
+      const depth = (item: FollowUp) => followUpDepth(item, followUps);
+      return depth(left) - depth(right)
+        || left.date.localeCompare(right.date)
+        || (left.updatedAt || "").localeCompare(right.updatedAt || "");
+    });
+}
+
+function followUpDepth(followUp: FollowUp, followUps: FollowUp[]) {
+  let depth = 0;
+  let parentId = followUp.parentId;
+  const visited = new Set<string>([followUp.id]);
+  while (parentId && !visited.has(parentId)) {
+    visited.add(parentId);
+    depth += 1;
+    parentId = followUps.find((item) => item.id === parentId)?.parentId;
+  }
+  return depth;
+}
+
 export function mergeFollowUps(workbookFollowUps: FollowUp[], localFollowUps: FollowUp[]) {
   const edits = new Map(localFollowUps.map((followUp) => [followUp.id, followUp]));
   const merged = workbookFollowUps.map((followUp) => edits.get(followUp.id) || followUp);

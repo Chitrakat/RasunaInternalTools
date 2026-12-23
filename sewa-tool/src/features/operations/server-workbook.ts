@@ -114,6 +114,8 @@ function readFollowUps(worksheet: ParsedWorksheet): FollowUp[] {
       const status = row.values.Status || "Open";
       return {
         id: row.id,
+        parentId: row.values["Parent Follow-Up ID"] || "",
+        threadId: row.values["Thread ID"] || "",
         subjectId: row.values["Subject ID"] || "",
         subjectType: (row.values["Subject Type"] || "") as FollowUp["subjectType"],
         date: toDateKey(row.values.Date),

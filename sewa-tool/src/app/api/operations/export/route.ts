@@ -43,9 +43,11 @@ export async function GET(request: Request) {
 function exportTable(data: OperationsData, view: string) {
   if (view === "follow-ups") {
     return {
-      headers: ["Follow-Up ID", "Date", "Type", "Subject ID", "Subject Type", "Name", "Action / Note", "Action Required", "Owner", "Due / Follow-Up", "Status", "Result / Follow-Up Note", "Completed Date", "Updated At"],
+      headers: ["Follow-Up ID", "Parent Follow-Up ID", "Thread ID", "Date", "Type", "Subject ID", "Subject Type", "Name", "Action / Note", "Action Required", "Owner", "Due / Follow-Up", "Status", "Result / Follow-Up Note", "Completed Date", "Updated At"],
       rows: data.followUps.map((item) => [
         item.id,
+        item.parentId || "",
+        item.threadId || item.id,
         item.date,
         item.type,
         item.subjectId,

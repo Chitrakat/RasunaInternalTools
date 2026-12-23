@@ -11,6 +11,7 @@ import {
   filterFollowUps,
   formatDate,
   getFollowUpMetrics,
+  getFollowUpThread,
   isActiveFollowUp,
   localDateString,
   mergeFollowUps,
@@ -52,6 +53,7 @@ type Props = {
   initialRecordFilters?: Partial<RecordFilters>;
   openForm?: boolean;
   initialEditId?: string;
+  initialCompleteId?: string;
 };
 
 const statuses: FollowUpStatus[] = ["Open", "In Progress", "Done", "Cancelled"];
@@ -66,6 +68,7 @@ export function OperationsApp({
   initialRecordFilters,
   openForm = false,
   initialEditId,
+  initialCompleteId,
 }: Props) {
   const demoFollowUps = useDemoFollowUps();
   const allFollowUps = useMemo(
@@ -85,6 +88,7 @@ export function OperationsApp({
           initialFilters={initialFilters}
           openForm={openForm}
           initialEditId={initialEditId}
+          initialCompleteId={initialCompleteId}
         />
       ) : null}
       {view === "records" && recordView ? (
@@ -207,6 +211,11 @@ function OperationsDashboard({ data, followUps }: { data: OperationsData; follow
             onEdit={(followUp) => {
               router.push(`/operations/follow-ups?edit=${encodeURIComponent(followUp.id)}`);
             }}
+            onStatusUpdate={(followUpId, status) => {
+              if (status === "Done") {
+                router.push(`/operations/follow-ups?complete=${encodeURIComponent(followUpId)}`);
+              }
+            }}
           />
         </section>
 
@@ -259,15 +268,22 @@ function FollowUpWorkspace({
   initialFilters,
   openForm,
   initialEditId,
+  initialCompleteId,
 }: {
   data: OperationsData;
   followUps: FollowUp[];
   initialFilters?: Partial<InitialFollowUpFilters>;
   openForm: boolean;
   initialEditId?: string;
+  initialCompleteId?: string;
 }) {
   const router = useRouter();
   const [showForm, setShowForm] = useState(openForm || Boolean(initialEditId));
+  const [completingFollowUp, setCompletingFollowUp] = useState<FollowUp | null>(
+    initialCompleteId
+      ? followUps.find((followUp) => followUp.id === initialCompleteId) || null
+      : null,
+  );
   const initialEditingFollowUp = initialEditId
     ? followUps.find((followUp) => followUp.id === initialEditId) || null
     : null;
@@ -320,33 +336,56 @@ function FollowUpWorkspace({
     return () => window.cancelAnimationFrame(frame);
   }, [showForm]);
 
+  const saveThreadStatus = async (
+    current: FollowUp,
+    status: FollowUp["status"],
+    resultNote = current.resultNote,
+  ) => {
+    const completedDate = status === "Done" ? localDateString() : "";
+    if (data.writable) {
+      await operationsMutation({
+        action: "update-thread-status",
+        id: current.id,
+        status,
+        resultNote,
+        completedDate,
+      });
+      router.refresh();
+      return;
+    }
+
+    for (const entry of getFollowUpThread(followUps, current)) {
+      const base = entry.id === current.id ? { ...entry, ...current } : entry;
+      upsertDemoFollowUp({
+        ...base,
+        status,
+        actionRequired: status === "Done" || status === "Cancelled" ? "No" : "Yes",
+        completedDate,
+        resultNote: entry.id === current.id ? resultNote : entry.resultNote,
+        edited: true,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  };
+
   const handleStatusUpdate = async (id: string, status: FollowUpStatus) => {
     const current = followUps.find((followUp) => followUp.id === id);
     if (!current) return;
-    const changes = {
-      ...current,
-      status,
-      actionRequired: status === "Done" || status === "Cancelled" ? "No" : "Yes",
-      completedDate: status === "Done" ? localDateString() : "",
-    } as Partial<FollowUp>;
+    if (status === "Done") {
+      setCompletingFollowUp({
+        ...current,
+        status: "Done",
+        actionRequired: "No",
+        completedDate: localDateString(),
+      });
+      return;
+    }
+
     try {
-      if (data.writable) {
-        await operationsMutation({
-          action: "update-follow-up",
-          id,
-          changes,
-        });
-        router.refresh();
-        setNotice(`Follow-up marked ${status.toLowerCase()} in Google Sheets.`);
-      } else {
-        upsertDemoFollowUp({
-          ...current,
-          ...changes,
-          edited: true,
-          updatedAt: new Date().toISOString(),
-        });
-        setNotice(`Follow-up marked ${status.toLowerCase()}. This change is stored in this browser only.`);
-      }
+      await saveThreadStatus(current, status);
+      setNotice(data.writable
+        ? `Linked follow-ups marked ${status.toLowerCase()} in Google Sheets.`
+        : `Linked follow-ups marked ${status.toLowerCase()} in this browser.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "The follow-up could not be saved.");
     }
@@ -385,8 +424,35 @@ function FollowUpWorkspace({
           data={data}
           initialFollowUp={editingFollowUp}
           onSaved={async (followUp) => {
+            const createsLinkedFollowUp = Boolean(
+              editingFollowUp
+              && followUp.status === editingFollowUp.status
+              && followUp.resultNote.trim()
+              && followUp.resultNote !== editingFollowUp.resultNote,
+            );
             if (data.writable) {
-              if (editingFollowUp) {
+              if (editingFollowUp && createsLinkedFollowUp) {
+                await operationsMutation({
+                  action: "create-follow-up",
+                  followUp: {
+                    parentId: editingFollowUp.id,
+                    threadId: editingFollowUp.threadId || editingFollowUp.id,
+                    subjectId: editingFollowUp.subjectId,
+                    subjectType: editingFollowUp.subjectType,
+                    date: localDateString(),
+                    type: editingFollowUp.type,
+                    name: editingFollowUp.name,
+                    note: followUp.resultNote,
+                    owner: followUp.owner,
+                    dueDate: followUp.dueDate,
+                    status: editingFollowUp.status,
+                    resultNote: "",
+                    actionRequired: followUp.actionRequired,
+                    completedDate: editingFollowUp.completedDate,
+                    edited: false,
+                  },
+                });
+              } else if (editingFollowUp) {
                 await operationsMutation({
                   action: "update-follow-up",
                   id: editingFollowUp.id,
@@ -395,10 +461,15 @@ function FollowUpWorkspace({
                     version: editingFollowUp.version,
                   },
                 });
+                if (followUp.status !== editingFollowUp.status) {
+                  await saveThreadStatus(followUp, followUp.status, followUp.resultNote);
+                }
               } else {
                 await operationsMutation({
                   action: "create-follow-up",
                   followUp: {
+                    parentId: followUp.parentId,
+                    threadId: followUp.threadId,
                     subjectId: followUp.subjectId,
                     subjectType: followUp.subjectType,
                     date: followUp.date,
@@ -419,20 +490,84 @@ function FollowUpWorkspace({
               router.refresh();
               setShowForm(false);
               setEditingFollowUp(null);
-              setNotice("Follow-up saved to Google Sheets.");
+              setNotice(createsLinkedFollowUp
+                ? "Linked follow-up added to Google Sheets."
+                : "Follow-up saved to Google Sheets.");
             } else {
-              upsertDemoFollowUp(followUp);
+              if (editingFollowUp && createsLinkedFollowUp) {
+                const childId = `demo-${crypto.randomUUID()}`;
+                upsertDemoFollowUp({
+                  ...editingFollowUp,
+                  id: childId,
+                  parentId: editingFollowUp.id,
+                  threadId: editingFollowUp.threadId || editingFollowUp.id,
+                  date: localDateString(),
+                  note: followUp.resultNote,
+                  resultNote: "",
+                  owner: followUp.owner,
+                  dueDate: followUp.dueDate,
+                  actionRequired: followUp.actionRequired,
+                  completedDate: editingFollowUp.completedDate,
+                  source: "demo",
+                  sourceRow: undefined,
+                  edited: false,
+                  updatedAt: new Date().toISOString(),
+                });
+              } else {
+                if (editingFollowUp) {
+                  upsertDemoFollowUp({
+                    ...followUp,
+                    threadId: followUp.threadId || followUp.id,
+                  });
+                  if (followUp.status !== editingFollowUp.status) {
+                    await saveThreadStatus(editingFollowUp, followUp.status, followUp.resultNote);
+                  }
+                } else {
+                  upsertDemoFollowUp({
+                    ...followUp,
+                    threadId: followUp.threadId || followUp.id,
+                  });
+                }
+              }
               setShowForm(false);
               setEditingFollowUp(null);
-              setNotice(editingFollowUp
-                ? "Follow-up updated in this browser. The source workbook was not changed."
-                : "Follow-up added to this browser. The source workbook was not changed.");
+              setNotice(createsLinkedFollowUp
+                ? "Linked follow-up added in this browser. The parent note was preserved."
+                : editingFollowUp
+                  ? "Follow-up updated in this browser. The source workbook was not changed."
+                  : "Follow-up added to this browser. The source workbook was not changed.");
             }
           }}
         />
       ) : null}
 
       {notice ? <p className="ops-notice" role="status">{notice}</p> : null}
+
+      {completingFollowUp ? (
+        <CompleteFollowUpDialog
+          followUp={completingFollowUp}
+          onClose={() => setCompletingFollowUp(null)}
+          onComplete={async (resultNote) => {
+            try {
+              const completed = {
+                ...completingFollowUp,
+                resultNote,
+                status: "Done",
+                actionRequired: "No" as const,
+                completedDate: localDateString(),
+                updatedAt: new Date().toISOString(),
+              };
+              await saveThreadStatus(completed, "Done", resultNote);
+              setCompletingFollowUp(null);
+              setNotice(data.writable
+                ? "Follow-up completed in Google Sheets."
+                : "Follow-up completed in this browser demo.");
+            } catch (error) {
+              throw error;
+            }
+          }}
+        />
+      ) : null}
 
       <section className="ops-section">
         <div className="ops-section-heading">
@@ -514,6 +649,7 @@ function FollowUpWorkspace({
 
         <FollowUpTable
           followUps={visibleFollowUps}
+          threadFollowUps={followUps}
           onStatusUpdate={handleStatusUpdate}
           onEdit={(followUp) => {
             setEditingFollowUp(followUp);
@@ -542,6 +678,80 @@ function FollowUpWorkspace({
   );
 }
 
+function CompleteFollowUpDialog({
+  followUp,
+  onClose,
+  onComplete,
+}: {
+  followUp: FollowUp;
+  onClose: () => void;
+  onComplete: (resultNote: string) => Promise<void>;
+}) {
+  const [resultNote, setResultNote] = useState(followUp.resultNote);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!resultNote.trim()) {
+      setError("Add the result or follow-up note before completing this item.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onComplete(resultNote.trim());
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "The follow-up could not be completed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => {
+      if (event.currentTarget === event.target && !saving) onClose();
+    }}>
+      <section className="completion-dialog" role="dialog" aria-modal="true" aria-labelledby="complete-followup-title">
+        <form onSubmit={submit}>
+          <div className="ops-section-heading">
+            <div>
+              <h3 id="complete-followup-title">Complete follow-up</h3>
+              <p>{followUp.name || "General follow-up"}</p>
+            </div>
+            <button type="button" className="dialog-close" onClick={onClose} disabled={saving} aria-label="Close completion dialog">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+          <label className="dialog-field">
+            <span className="field-label-text">Result or follow-up note <span className="required-mark" aria-hidden="true">*</span></span>
+            <textarea
+              className="textarea"
+              value={resultNote}
+              required
+              autoFocus
+              rows={4}
+              placeholder="What was the outcome or next step?"
+              onChange={(event) => setResultNote(event.target.value)}
+            />
+          </label>
+          <p className="completion-date">
+            Completed date <strong>{formatDate(localDateString())}</strong>
+          </p>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
+          <div className="dialog-actions">
+            <button type="button" className="button compact secondary" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="submit" className="button compact" disabled={saving}>
+              {saving ? "Completing…" : "Complete follow-up"}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
 function FollowUpForm({
   data,
   initialFollowUp,
@@ -553,7 +763,7 @@ function FollowUpForm({
 }) {
   const [form, setForm] = useState({
     date: initialFollowUp?.date || localDateString(),
-    type: initialFollowUp?.type || "Client",
+    type: initialFollowUp?.type || "General",
     subjectId: initialFollowUp?.subjectId || "",
     subjectType: initialFollowUp?.subjectType || "Client" as "Client" | "HCA" | "General" | "",
     name: initialFollowUp?.name || "",
@@ -567,10 +777,7 @@ function FollowUpForm({
   });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const peopleForType = useMemo(
-    () => data.subjects.filter((subject) => subject.type === form.type),
-    [data.subjects, form.type],
-  );
+  const peopleForNameSearch = useMemo(() => data.subjects, [data.subjects]);
 
   function setValue<Key extends keyof typeof form>(key: Key, value: (typeof form)[Key]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -596,6 +803,8 @@ function FollowUpForm({
     try {
       await onSaved({
         id: initialFollowUp?.id || `pending-${crypto.randomUUID()}`,
+        parentId: initialFollowUp?.parentId || "",
+        threadId: initialFollowUp?.threadId || "",
         ...form,
         subjectId: form.subjectId,
         subjectType: form.subjectId
@@ -629,74 +838,73 @@ function FollowUpForm({
       </div>
       <div className="form-grid">
         <label>
-          Date
+          <span className="field-label-text">Date <span className="required-mark" aria-hidden="true">*</span></span>
           <input className="input" type="date" value={form.date} required onChange={(event) => setValue("date", event.target.value)} />
         </label>
-        <label>
-          Type
-          <select className="select" value={form.type} onChange={(event) => {
-            setForm((current) => ({
-              ...current,
-              type: event.target.value,
-              subjectId: "",
-              subjectType: event.target.value === "Client" || event.target.value === "HCA"
-                ? event.target.value as "Client" | "HCA"
-                : "",
-            }));
-          }}>
-            {types.map((type) => <option key={type}>{type}</option>)}
-          </select>
-        </label>
         <label className="span-two">
-          Client, HCA, or general item
+          <span className="field-label-text">Person name <span className="required-mark" aria-hidden="true">*</span></span>
           <input
             className="input"
             list="followup-subjects"
             value={form.name}
             required
-            placeholder="Start typing a name"
+            placeholder="Enter the person’s name"
             onChange={(event) => {
               const name = event.target.value;
-              const match = peopleForType.find((subject) => subject.name.localeCompare(name, undefined, { sensitivity: "base" }) === 0);
               setForm((current) => ({
                 ...current,
                 name,
-                subjectId: match?.id || "",
-                subjectType: match?.type || "",
+                subjectId: "",
+                subjectType: "",
               }));
             }}
           />
           <datalist id="followup-subjects">
-            {peopleForType.map((subject) => (
+            {peopleForNameSearch.map((subject) => (
               <option key={subject.id} value={subject.name}>{subject.stage}</option>
             ))}
           </datalist>
+          <span className="field-help">Search by person name. Stable ID selection will be added later.</span>
         </label>
         <label className="span-full">
-          Note or update
+          <span className="field-label-text">Note or update <span className="required-mark" aria-hidden="true">*</span></span>
           <textarea className="textarea" value={form.note} required placeholder="What happened or what did staff learn?" rows={4} onChange={(event) => setValue("note", event.target.value)} />
         </label>
         <label>
-          Action required
-          <select className="select" value={form.actionRequired} onChange={(event) => setValue("actionRequired", event.target.value as "Yes" | "No")}>
+          <span className="field-label-text">Action required <span className="required-mark" aria-hidden="true">*</span></span>
+          <select className="select" required value={form.actionRequired} onChange={(event) => setValue("actionRequired", event.target.value as "Yes" | "No")}>
             <option>Yes</option>
             <option>No</option>
           </select>
         </label>
         <label>
-          Owner
-          <select className="select" value={form.owner} disabled={form.actionRequired === "No"} onChange={(event) => setValue("owner", event.target.value)}>
+          <span className="field-label-text">Owner {form.actionRequired === "Yes" ? <span className="required-mark" aria-hidden="true">*</span> : null}</span>
+          <select
+            className="select"
+            value={form.owner}
+            required={form.actionRequired === "Yes"}
+            disabled={form.actionRequired === "No"}
+            onChange={(event) => setValue("owner", event.target.value)}
+          >
             <option value="">Select owner</option>
+            {form.owner && !data.owners.includes(form.owner) ? <option value={form.owner}>{form.owner}</option> : null}
             {data.owners.map((owner) => <option key={owner}>{owner}</option>)}
           </select>
         </label>
         <label>
-          Due date
-          <input className="input" type="date" value={form.dueDate} disabled={form.actionRequired === "No"} onChange={(event) => setValue("dueDate", event.target.value)} />
+          <span className="field-label-text">Due date {form.actionRequired === "Yes" ? <span className="required-mark" aria-hidden="true">*</span> : null}</span>
+          <input
+            className="input"
+            type="date"
+            value={form.dueDate}
+            required={form.actionRequired === "Yes"}
+            disabled={form.actionRequired === "No"}
+            onChange={(event) => setValue("dueDate", event.target.value)}
+          />
         </label>
         <label>
-          Status
-          <select className="select" value={form.status} onChange={(event) => {
+          <span className="field-label-text">Status <span className="required-mark" aria-hidden="true">*</span></span>
+          <select className="select" required value={form.status} onChange={(event) => {
             const status = event.target.value as FollowUpStatus;
             setForm((current) => ({
               ...current,
@@ -710,10 +918,19 @@ function FollowUpForm({
         <label className="span-full">
           Result or follow-up note
           <textarea className="textarea small" value={form.resultNote} rows={3} placeholder="Optional: what is the next step or final result?" onChange={(event) => setValue("resultNote", event.target.value)} />
+          {initialFollowUp ? (
+            <span className="field-help">If Status stays the same, this saves as a linked follow-up and preserves the parent note.</span>
+          ) : null}
         </label>
         <label>
-          Completed date
-          <input className="input" type="date" value={form.completedDate} onChange={(event) => setValue("completedDate", event.target.value)} />
+          <span className="field-label-text">Completed date {form.status === "Done" ? <span className="required-mark" aria-hidden="true">*</span> : null}</span>
+          <input
+            className="input"
+            type="date"
+            value={form.completedDate}
+            required={form.status === "Done"}
+            onChange={(event) => setValue("completedDate", event.target.value)}
+          />
         </label>
       </div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
@@ -729,16 +946,21 @@ function FollowUpForm({
 
 function FollowUpTable({
   followUps,
+  threadFollowUps = followUps,
   compact = false,
   onStatusUpdate,
   onEdit,
 }: {
   followUps: FollowUp[];
+  threadFollowUps?: FollowUp[];
   compact?: boolean;
   onStatusUpdate?: (id: string, status: FollowUpStatus) => void;
   onEdit?: (followUp: FollowUp) => void;
 }) {
   const today = localDateString();
+  const tableRows = compact
+    ? followUps.map((followUp) => ({ followUp, entries: [followUp] }))
+    : groupFollowUpRows(followUps, threadFollowUps);
 
   if (!followUps.length) {
     return (
@@ -760,11 +982,11 @@ function FollowUpTable({
             <th>Owner</th>
             <th>Status</th>
             {!compact ? <th>Source</th> : null}
-            {!compact ? <th><span className="sr-only">Actions</span></th> : null}
+            <th><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
-          {followUps.map((followUp) => {
+          {tableRows.map(({ followUp, entries }) => {
             const overdue = isActiveFollowUp(followUp) && followUp.dueDate && followUp.dueDate < today;
             return (
               <tr key={followUp.id} className={overdue ? "row-overdue" : ""}>
@@ -779,10 +1001,29 @@ function FollowUpTable({
                     <Link className="person-link" href={`/operations/follow-ups?subject=${encodeURIComponent(followUp.subjectId)}`}>{followUp.name || "General"}</Link>
                   ) : <strong>{followUp.name || "General"}</strong>}
                   <span className="cell-secondary">{followUp.type}</span>
+                  {followUp.parentId ? <span className="thread-parent">Linked follow-up</span> : null}
                 </td>
                 <td data-label="Action / note">
-                  <p className={compact ? "cell-clamp" : ""}>{followUp.note || followUp.resultNote || "—"}</p>
-                  {followUp.resultNote && !compact ? <span className="cell-result">Result: {followUp.resultNote}</span> : null}
+                  <div className="followup-note-chain">
+                    {entries.map((entry, index) => (
+                      <div key={entry.id} className={index === 0 ? "followup-note-entry original" : "followup-note-entry linked"}>
+                        <div className="followup-note-meta">
+                          <span>{index + 1}.</span>
+                          <time dateTime={entry.date}>{formatDate(entry.date)}</time>
+                        </div>
+                        <p className={compact ? "cell-clamp" : ""}>{entry.note || entry.resultNote || "—"}</p>
+                        {entry.resultNote ? <span className="cell-result">Result: {entry.resultNote}</span> : null}
+                        {!compact && index > 0 ? (
+                          <div className="note-entry-actions">
+                            <button type="button" className="text-button note-edit" onClick={() => onEdit?.(entry)}>Edit</button>
+                            {isActiveFollowUp(entry) ? (
+                              <button type="button" className="text-button" onClick={() => onStatusUpdate?.(entry.id, "Done")}>Complete</button>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
                 </td>
                 <td data-label="Owner">{followUp.owner || <span className="missing-value">No owner</span>}</td>
                 <td data-label="Status"><StatusBadge status={followUp.status} /></td>
@@ -808,6 +1049,9 @@ function FollowUpTable({
                 ) : (
                   <td className="row-actions" data-label="Actions">
                     <button type="button" className="text-button" onClick={() => onEdit?.(followUp)}>Edit</button>
+                    {isActiveFollowUp(followUp) ? (
+                      <button type="button" className="text-button" onClick={() => onStatusUpdate?.(followUp.id, "Done")}>Complete</button>
+                    ) : null}
                   </td>
                 )}
               </tr>
@@ -817,6 +1061,20 @@ function FollowUpTable({
       </table>
     </div>
   );
+}
+
+function groupFollowUpRows(followUps: FollowUp[], threadFollowUps: FollowUp[]) {
+  const seen = new Set<string>();
+  const rows: Array<{ followUp: FollowUp; entries: FollowUp[] }> = [];
+  for (const candidate of followUps) {
+    const entries = getFollowUpThread(threadFollowUps, candidate);
+    const root = entries[0] || candidate;
+    const threadKey = root.threadId || root.id;
+    if (seen.has(threadKey)) continue;
+    seen.add(threadKey);
+    rows.push({ followUp: root, entries });
+  }
+  return rows;
 }
 
 function WorkbookDataView({ data, view, initialFilters }: { data: OperationsData; view: WorkbookView; initialFilters?: Partial<RecordFilters> }) {

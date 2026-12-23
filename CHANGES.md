@@ -68,6 +68,8 @@ Added a personalized dashboard showing:
 
 **HCI rationale:** The dashboard converts a spreadsheet-scanning task into a prioritized “start here” view. Counts are linked to the corresponding filtered queue, making the metric both informational and actionable.
 
+The active queue includes row-level **Edit** and **Complete** actions. Edit opens the existing full editing flow, while Complete opens the same result-note dialog and completion-date logic used from the Follow-ups page.
+
 ### 2. Follow-up workflow
 
 Added structured follow-up entry and editing with:
@@ -82,7 +84,17 @@ Added structured follow-up entry and editing with:
 
 Changing status to `Done` automatically records the current local date as the completed date. Server-side create/update paths apply the same default so the behavior is not dependent on the browser form.
 
+Completing directly from the follow-up queue opens a focused dialog for the result/follow-up note. Confirming the dialog uses the same update path as editing: it stores the note, sets the status to Done, clears action-required state, and records today as the completed date. Cancel retains the existing direct status behavior.
+
 **HCI rationale:** A note remains understandable as history while an actionable item becomes an explicit, owned task. Automating the completion date removes avoidable friction and prevents inconsistent completion records.
+
+The initial intake deliberately asks for **Person name** rather than Type or an internal ID. It searches one combined client/HCA name list, with a short note that stable ID selection will be added later, so staff are not burdened with system categories or identifiers before the identity model and migration are ready.
+
+When a follow-up is actionable, Owner is a controlled staff select and is marked required alongside Due date. Required field markers use a darker tint derived from the logo red, while browser and application validation enforce the same conditional rules.
+
+When a result/follow-up note is added while the status remains unchanged, the app preserves the original note and creates a linked child follow-up instead of overwriting the parent. Every later note can become another child, and the complete original → follow-up → follow-up chain appears directly beneath the original Action / Note in the same table row, with a date for each entry. A status change synchronizes across every entry in the thread, so completing or cancelling one linked item keeps the main item and all follow-ups in the same status.
+
+Each follow-up can therefore carry `parentId` and `threadId` values while users see one understandable operational row rather than a separate history panel or technical identifiers.
 
 ### 3. Multi-select status filter
 
@@ -120,6 +132,10 @@ Opening the form smoothly scrolls it into view with a defined top offset so the 
 The desktop sidebar is sticky, viewport-height, and independently scrollable. Mobile retains its compact horizontal navigation.
 
 **HCI rationale:** Persistent navigation reduces the cost of moving among dashboard, follow-ups, lifecycle views, and assignment history during long operational sessions.
+
+On mobile and tablet widths, the two navigation categories move into a top-right menu button in the application header. Documents and Operations remain clearly grouped in one dropdown, the active route stays visible, and Escape or selecting a route closes the menu.
+
+Linked follow-up notes use separate bordered entries inside the main Action / Note cell. An original note is visually distinct from indented linked entries, dates have a dedicated hierarchy, and body text uses increased line spacing so multi-note records can be scanned without a separate history panel.
 
 ### 7. Client and HCA lifecycle
 

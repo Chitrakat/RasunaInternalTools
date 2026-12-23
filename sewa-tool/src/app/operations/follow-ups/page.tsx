@@ -14,6 +14,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       view="follow-ups"
       openForm={singleValue(params.new) === "1"}
       initialEditId={singleValue(params.edit)}
+      initialCompleteId={singleValue(params.complete)}
       initialFilters={{
         owner: singleValue(params.owner),
         status: singleValue(params.status),

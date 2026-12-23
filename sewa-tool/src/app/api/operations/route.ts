@@ -7,6 +7,7 @@ import {
   transitionRecord,
   updateAssignment,
   updateFollowUp,
+  updateFollowUpThreadStatus,
   updateRecord,
   type AssignmentInput,
   type RecordInput,
@@ -18,6 +19,7 @@ import type { AssignmentStatus, FollowUp, WorkbookViewKey } from "@/features/ope
 type MutationBody =
   | { action: "create-follow-up"; followUp: Omit<FollowUp, "id" | "source" | "sourceRow" | "updatedAt" | "version"> }
   | { action: "update-follow-up"; id: string; changes: Partial<FollowUp> }
+  | { action: "update-thread-status"; id: string; status: FollowUp["status"]; resultNote: string; completedDate: string }
   | { action: "create-record"; record: RecordInput }
   | { action: "update-record"; view: WorkbookViewKey; id: string; values: Record<string, string>; expectedVersion: string }
   | { action: "transition-record"; transition: TransitionInput }
@@ -40,6 +42,9 @@ export async function POST(request: Request) {
         break;
       case "update-follow-up":
         result = await updateFollowUp(body.id, body.changes, actor);
+        break;
+      case "update-thread-status":
+        result = await updateFollowUpThreadStatus(body.id, body.status, body.resultNote, body.completedDate, actor);
         break;
       case "create-record":
         result = await appendRecord(body.record, actor);

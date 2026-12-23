@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterFollowUps, getFollowUpMetrics, isActiveFollowUp, mergeFollowUps } from "./logic";
+import { filterFollowUps, getFollowUpMetrics, getFollowUpThread, isActiveFollowUp, mergeFollowUps } from "./logic";
 import type { FollowUp } from "./types";
 
 const rows: FollowUp[] = [
@@ -101,6 +101,13 @@ describe("operations follow-up logic", () => {
   it("filters by multiple selected statuses", () => {
     expect(filterFollowUps(rows, { status: ["Open", "In Progress"] }).map((row) => row.id))
       .toEqual(["1", "2", "4"]);
+  });
+
+  it("returns linked follow-up chains in parent-first order", () => {
+    const child = { ...rows[0], id: "child", parentId: "1", threadId: "1", date: "2026-12-23" };
+    const grandchild = { ...rows[0], id: "grandchild", parentId: "child", threadId: "1", date: "2026-12-24" };
+    expect(getFollowUpThread([...rows, child, grandchild], grandchild).map((item) => item.id))
+      .toEqual(["1", "child", "grandchild"]);
   });
 
   it("puts undated follow-ups after dated follow-ups", () => {
